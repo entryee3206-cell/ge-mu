@@ -82,6 +82,10 @@ body.touch #slots{bottom:198px}
    *      · 경찰·NPC·목격자 판정이 모두 이 모듈을 거친다
    *  - 경로 탐색        : lo(BFS) + xe(3선 샘플링 다듬기) + loTo(문 통과 2단 동선)
    *      · 건물 진입 시 "문 앞(외부) → 문 통과(내부)" 순서로 우회 — 장애물 비빔 제거
+   *  - [v23] 내비 검증   : navFree / navLinked / navFallback / navChase / pickFleePoint
+   *      · 배회·도주·수색 목적지를 '걸어갈 수 있는 같은 구역'으로 한정하고, 실패한
+   *        목표는 0.45초간 재탐색을 멈춘 뒤 보이는 우회 지점으로 이동 — 벽 비빔과
+   *        경로 예산 고갈을 줄인다. '막힘'을 '도착'으로 오인하던 상태 전이도 수정.
    *  - 음식 상점        : FOODS / foodItems / drawFoodSprite(실물형 스프라이트)
    *      · [v17] 진열은 '실존 가구'(문 통로 정리에서 살아남은 선반·냉장고) 기준 동적 배치
    *  - 인벤토리         : Rl() — 무기 행(1~5) + 음식 행(6~9) 2단 구성
@@ -2451,6 +2455,74 @@ body.touch #slots{bottom:198px}
       }
     }
   }
+  // ===== [v23] AI 내비게이션 공용 유틸 ========================================
+  // 배회·도주·수색 목적지가 실제로 걸어갈 수 있는 곳인지 검증한다. 기존에는 목적지를
+  // 검증 없이 뽑아 건물/장애물 안쪽이 잡히면 경로 탐색이 실패하고, NPC가 벽에
+  // 비비며 제자리에서 멈추는 일이 잦았다.
+  function navFree(x, y) {
+    const c = ye(x, y);
+    return 0 === oe[c[1] * te + c[0]]
+  }
+
+  // 출발점과 목표점이 같은 내비 컴포넌트(문·교차로로 연결)인지
+  function navLinked(t, x, y) {
+    const a = ye(t.x, t.y),
+      b = ye(x, y),
+      f = de(a[0], a[1], 3);
+    if (!f) return !1;
+    const u = f[1] * te + f[0],
+      v = b[1] * te + b[0];
+    return !oe[v] && !!se[u] && se[u] === se[v]
+  }
+
+  // 가장 가까운 걸을 수 있는 지점 (막힌 목표의 대체 지점)
+  function navNearest(x, y, r) {
+    const c = de(ye(x, y)[0], ye(x, y)[1], r || 8);
+    return c ? {
+      x: c[0] * Qt + 10,
+      y: c[1] * Qt + 10
+    } : null
+  }
+
+  // 경로 탐색 실패 시 벽으로 곧장 밀어붙이지 않고, 보이는 우회 지점으로 이동
+  function navFallback(t, x, y, speed, dt, wob) {
+    if (ga(t.x, t.y, x, y)) return ao(t, x, y, speed, dt, wob);
+    const ang = Math.atan2(y - t.y, x - t.x);
+    for (const off of [0, .55, -.55, 1.1, -1.1, 1.7, -1.7, Math.PI])
+      for (const dist of [56, 110, 180]) {
+        const px = l(t.x + Math.cos(ang + off) * dist, 44, 3756),
+          py = l(t.y + Math.sin(ang + off) * dist, 44, 2956);
+        if (buildingAt(px, py) || mt(px, py, 18) || !navFree(px, py) || !ga(t.x, t.y, px, py)) continue;
+        return ao(t, px, py, speed, dt, wob)
+      }
+    return ao(t, x, y, speed, dt, wob)
+  }
+
+  // 시야가 트여 있으면 직선, 아니면 문·교차로를 경유하는 경로로 추격
+  function navChase(t, x, y, speed, dt) {
+    return ga(t.x, t.y, x, y) ? ao(t, x, y, speed, dt, 0) : loTo(t, x, y, speed, dt)
+  }
+
+  // 도주 목적지 — 건물 안이면 문 밖, 아니면 위협 반대 방향의 걸을 수 있는 지점
+  function pickFleePoint(t, threat) {
+    const b = buildingAt(t.x, t.y);
+    if (b && b.doorObj) {
+      const dp = doorPts(b);
+      if (dp && navLinked(t, dp.o.x, dp.o.y)) return dp.o
+    }
+    const away = threat ? Math.atan2(t.y - threat.y, t.x - threat.x) : t.ang + Math.PI;
+    for (const off of [0, .55, -.55, 1.1, -1.1, 1.7, -1.7])
+      for (const dist of [320, 220, 140]) {
+        const x = l(t.x + dist * Math.cos(away + off), 46, 3754),
+          y = l(t.y + dist * Math.sin(away + off), 46, 2954);
+        if (buildingAt(x, y) || mt(x, y, 24) || !navFree(x, y) || !navLinked(t, x, y)) continue;
+        return {
+          x,
+          y
+        }
+      }
+    return navNearest(t.x, t.y, 10)
+  }
   let navT = .5;
   const Te = ft.filter(t => "chair" === t.kind && t.teller).map(t => ({
     shop: "bank",
@@ -2566,35 +2638,49 @@ body.touch #slots{bottom:198px}
       }
     }];
 
-  function We() {
-    const t = Math.random();
-    if (t < .62) {
-      if (Math.random() < .5) {
-        const t = $[a(0, $.length - 1)];
-        return {
-          x: e(80, 3720),
-          y: t + 80 * (Math.random() < .5 ? -1 : 1)
+  function We(o, r) {
+    // [v23] 배회/순찰 목적지 검증 — 건물 내부·수면·장애물·고립 구역을 배제한다.
+    // o(출발점)가 주어지면 같은 내비 컴포넌트의 지점만, r(반경)이 주어지면 그 안에서만 고른다.
+    for (let i = 0; i < 24; i++) {
+      const n = Math.random();
+      let x, y;
+      if (n < .62) {
+        if (Math.random() < .5) {
+          const o0 = $[a(0, $.length - 1)];
+          x = e(80, 3720), y = o0 + 80 * (Math.random() < .5 ? -1 : 1)
+        } else {
+          const o0 = N[a(0, N.length - 1)];
+          y = e(80, 2920), x = o0 + 80 * (Math.random() < .5 ? -1 : 1)
         }
+      } else if (n < .8) x = e(2540, 3300), y = e(1640, 2470);
+      else if (n < .9) x = e(1555, 2205), y = e(1955, 2405);
+      else {
+        const o0 = Ht[a(0, Ht.length - 1)];
+        x = e(o0.x + 40, o0.x + o0.w - 40), y = e(o0.y + 30, o0.y + o0.h - 30)
       }
+      if (buildingAt(x, y) || mt(x, y, 24) || !navFree(x, y)) continue;
+      if (o && (r ? Math.hypot(x - o.x, y - o.y) > r : !navLinked(o, x, y))) continue;
       return {
-        x: N[a(0, N.length - 1)] + 80 * (Math.random() < .5 ? -1 : 1),
-        y: e(80, 2920)
+        x,
+        y
       }
     }
-    if (t < .8) return {
-      x: e(2540, 3300),
-      y: e(1640, 2470)
+    // 검증 실패 시: 출발점 주변의 가까운 통행 지점으로 대체
+    if (o) return navNearest(o.x, o.y, 12) || {
+      x: 900,
+      y: 995
     };
-    if (t < .9) return {
-      x: e(1555, 2205),
-      y: e(1955, 2405)
-    };
-    {
-      const t = Ht[a(0, Ht.length - 1)];
-      return {
-        x: e(t.x + 40, t.x + t.w - 40),
-        y: e(t.y + 30, t.y + t.h - 30)
+    for (let i = 0; i < 80; i++) {
+      const x = e(90, 3710),
+        y = e(90, 2910);
+      if (!buildingAt(x, y) && !mt(x, y, 24) && navFree(x, y)) return {
+        x,
+        y
       }
+    }
+    return {
+      x: 900,
+      y: 995
     }
   }
   const Ie = {
@@ -4945,18 +5031,30 @@ body.touch #slots{bottom:198px}
         const s = Nl(i);
         return t.visitB = i, t.visitT = e(8, 16), t.svcGo = !1, t.tx = s.x, t.ty = s.y, t.state = "visit", !0
       }(t)) return;
-    const o = We();
+    // [v23] 배회는 도시 전역이 아니라 현재 위치 주변에서 고른다 — 장거리 횡단과
+    // 건물 안쪽 목적지로 인한 경로 실패를 줄이고, 거리 풍경이 자연스러워진다.
+    const o = We(t, e(480, 980));
     t.tx = o.x, t.ty = o.y, t.stuckT = 0
   }
 
   function Nl(t) {
-    const a = t.T || 12;
-    return "bank" === t.type ? {
-      x: e(t.x + a + 12, t.x + 340),
-      y: e(t.y + 170, t.y + t.h - a - 12)
-    } : {
-      x: e(t.x + a + 12, t.x + t.w - a - 12),
-      y: e(t.y + a + 12, t.y + t.h - a - 12)
+    // [v23] 실내 목적지도 가구에 가려진 칸을 피한다 — 가구 위 목적지는 경로 탐색
+    // 실패 → 벽 비빔으로 이어졌다.
+    const a = t.T || 12,
+      rnd = () => "bank" === t.type ? {
+        x: e(t.x + a + 12, t.x + 340),
+        y: e(t.y + 170, t.y + t.h - a - 12)
+      } : {
+        x: e(t.x + a + 12, t.x + t.w - a - 12),
+        y: e(t.y + a + 12, t.y + t.h - a - 12)
+      };
+    for (let i = 0; i < 10; i++) {
+      const p = rnd();
+      if (navFree(p.x, p.y)) return p
+    }
+    return navNearest((t.x + t.w / 2), (t.y + t.h / 2), 10) || {
+      x: t.x + t.w / 2,
+      y: t.y + t.h / 2
     }
   }
   // [v16] 건물 문의 외부/내부 접근점
@@ -5045,60 +5143,12 @@ body.touch #slots{bottom:198px}
       x: e,
       y: a
     }, t.fleeT = o, t.fleeSpd = n, t.state = "flee";
-    const i = Math.atan2(t.y - a, t.x - e);
-    let r = null;
-    // [v20] 건물 안에서 도주할 때는 문 밖으로 나가는 동선을 우선 선택 —
-    // 실내 벽을 따라 우왕좌왕하다 결국 나가지 못하는 현상(병원 의사 등) 제거
-    const bl = buildingAt(t.x, t.y);
-    if (bl && bl.doorObj) {
-      const dp = doorPts(bl);
-      if (dp) {
-        const out = dp.o;
-        for (const d of [0, .55, -.55, 1.1, -1.1]) {
-          const fx = l(out.x + 90 * Math.cos(i + d), 40, 3760),
-            fy = l(out.y + 90 * Math.sin(i + d), 40, 2960);
-          if (!oe[ye(fx, fy)[1] * te + ye(fx, fy)[0]] && !buildingAt(fx, fy)) {
-            r = {
-              x: fx,
-              y: fy
-            };
-            break
-          }
-        }
-        r || (r = {
-          x: out.x,
-          y: out.y
-        })
-      }
-    }
-    if (!r) for (const e of [0, .7, -.7, 1.4, -1.4, Math.PI]) {
-      const a = l(t.x + 260 * Math.cos(i + e), 40, 3760),
-        o = l(t.y + 260 * Math.sin(i + e), 40, 2960),
-        n = ye(a, o);
-      if (!oe[n[1] * te + n[0]] && !buildingAt(a, o)) {
-        r = {
-          x: a,
-          y: o
-        };
-        break
-      }
-    }
-    if (!r) for (const e of [0, .7, -.7, 1.4, -1.4, Math.PI]) {
-      const a = l(t.x + 260 * Math.cos(i + e), 40, 3760),
-        o = l(t.y + 260 * Math.sin(i + e), 40, 2960),
-        n = ye(a, o);
-      if (!oe[n[1] * te + n[0]]) {
-        r = {
-          x: a,
-          y: o
-        };
-        break
-      }
-    }
-    r || (r = {
+    // [v23] 도주 목적지 검증 — 건물 안이면 문 밖, 아니면 위협 반대 방향의
+    // 실제로 걸어갈 수 있는 지점. 막힌 목적지로 달려가 벽에 비비던 현상 제거.
+    const r = pickFleePoint(t, t.threat) || {
       x: t.x,
       y: t.y
-    });
+    };
     t.tx = r.x, t.ty = r.y, t.path = null
   }
 
@@ -5182,11 +5232,17 @@ body.touch #slots{bottom:198px}
     // [v20] 목표가 마지막 경로 목표에서 34px 이내면 기존 경로 재사용 —
     // 교전 접근점이 매 프레임 흔들려 재탐색 예산이 고갈되고 NPC가 멈추던 현상 제거
     if (!t.path || void 0 === t.pathTx || Math.abs(t.pathTx - e) > 34 || Math.abs(t.pathTy - a) > 34) {
+      // [v23] 실패한 목표를 매 프레임 재탐색하지 않는다 — 경로 예산 고갈과 벽 비빔 방지.
+      // 같은 목표에 대한 재시도는 0.45초 뒤에, 그 사이에는 보이는 우회 지점으로 이동한다.
+      if ((t.pathFailT || 0) > 0 && Math.abs((t.pathFailX || 0) - e) < 140 && Math.abs((t.pathFailY || 0) - a) < 140) {
+        t.pathFailT -= n;
+        return navFallback(t, e, a, o, n, i)
+      }
       if ("cop" === t.kind) {
-        // [v20] 예산 고갈 시 멈추지 않고 직선 이동 폴백 — 제자리 떨림 제거
-        if (he <= 0) return ao(t, e, a, o, n, i);
+        // [v20] 예산 고갈 시 멈추지 않고 폴백 이동 — 제자리 떨림 제거
+        if (he <= 0) return navFallback(t, e, a, o, n, i);
         he--
-      } else if (ce <= 0) return ao(t, e, a, o, n, i);
+      } else if (ce <= 0) return navFallback(t, e, a, o, n, i);
       const l = function(t, e, a, l, o) {
         const [n, i] = ye(t, e), [r, s] = ye(a, l), f = de(n, i, 6), c = de(r, s, 4);
         if (!f || !c) return null;
@@ -5230,11 +5286,11 @@ body.touch #slots{bottom:198px}
         return m
       }(t.x, t.y, e, a, "cop" === t.kind);
       if (t.pathTx = e, t.pathTy = a, t.pi = 0, t.path = l, !l) {
-        // [v20] 경로 실패 시에도 제자리에 멈추지 않고 직선 이동으로 폴백 —
-        // 도주 중 벽에 부딪혀 우왕좌왕하다 멈추는 현상(병원 의사 등) 제거
-        const l2 = ao(t, e, a, o, n, i);
-        return l2 && (t.pathTx = void 0, t.pathTy = void 0), l2
+        // [v23] 실패 목표를 기억해 두고, 벽으로 직진하는 대신 보이는 우회 지점으로 이동
+        t.pathFailT = .45, t.pathFailX = e, t.pathFailY = a;
+        return navFallback(t, e, a, o, n, i)
       }
+      t.pathFailT = 0
     }
     const r = t.path;
     for (; t.pi < r.length - 1 && Math.hypot(r[t.pi][0] - t.x, r[t.pi][1] - t.y) < ("civ" === t.kind ? 17 : 10);) t.pi++;
@@ -5334,7 +5390,9 @@ body.touch #slots{bottom:198px}
           t: 0
         }, t.stockCd = e(16, 34)) : t.stockCd = e(6, 12)
       }
-      if (n > 5 ? lo(t, o.x, o.y, 95, l, 0) && (t.home = {
+      // [v23] '벽에 막혀 멈춤'을 도착으로 오인해 근무 위치를 엉뚱한 곳으로
+      // 덮어쓰지 않도록, 실제로 목적지 근처일 때만 home을 갱신한다.
+      if (n > 5 ? lo(t, o.x, o.y, 95, l, 0) && Math.hypot(o.x - t.x, o.y - t.y) < 34 && (t.home = {
           x: t.x,
           y: t.y,
           face: o.face
@@ -5576,7 +5634,7 @@ body.touch #slots{bottom:198px}
     for (const t of C)
       if (!t.dead) {
         t.state = "patrol";
-        const e = We();
+        const e = We(t);
         t.tx = e.x, t.ty = e.y, t.cuffT = 0, t.grabbing = !1, t.grabWind = 0, t.standoffT = 0, t.atrocity = 0, t.gunViol = 0
       } for (const t of A) "police" === t.kind && t.mission && (t.mission = null, t.sirenOn = !1);
     Ua.robT >= 0 && jl(), Ja = Math.min(1, Ja + .4), Ua.bookT = 2.6, Ua.aiming = !1, Ua.guard = !1, Ua.dead = !1,
@@ -5952,6 +6010,9 @@ body.touch #slots{bottom:198px}
   const an = new Set(["wander", "notice", "gawk", "visit", "toSeat", "service", "hangout", "waitbus", "fish", "beg", "sweep"]);
 
   function ln(t) {
+    // [v23] 도주·추격·격투 중에는 신호를 무시하고 길을 건넌다 — 위협이 바로
+    // 뒤에 있는데 빨간불에 얼어붙어 잡히던 현상 제거
+    if ("flee" === t.state || "stun" === t.state || "resist" === t.state || "mug" === t.state || "stalk" === t.state || "brawl" === t.state || "argue" === t.state || "reporting" === t.state) return;
     if (!en(t.x, t.y).on || en(t.px, t.py).on) return;
     const e = function(t, e) {
       for (let a = 0; a < N.length; a++)
@@ -6015,7 +6076,9 @@ body.touch #slots{bottom:198px}
     }
     if (!o) return;
     const n = Math.hypot(a, l);
-    t.vx += a / n * 320 * e, t.vy += l / n * 320 * e, t.x += a / n * 52 * e, t.y += l / n * 52 * e
+    t.vx += a / n * 320 * e, t.vy += l / n * 320 * e, t.x += a / n * 52 * e, t.y += l / n * 52 * e,
+      // [v23] 차량 회피로 밀려난 위치가 벽 안이 되지 않도록 보정
+      ha(t, 9, 0)
   }
 
   function nn(t, e) {
@@ -7276,22 +7339,24 @@ body.touch #slots{bottom:198px}
               f.fleeT -= o, f.threatByP && f.threat && (f.threat.x = Ua.x, f.threat.y = Ua.y), f.refleeT = (f.refleeT || 0) - o;
               const t = f.threat ? Math.hypot(f.threat.x - f.x, f.threat.y - f.y) : 1e9;
               if ((f.refleeT <= 0 || t < 140) && (f.refleeT = e(1, 1.6), f.threat && t < 420)) {
-                const t = Math.atan2(f.y - f.threat.y, f.x - f.threat.x);
-                // [v20] 재도주 지점도 건물 밖 우선 — 실내에서 도망 못 찾는 현상 제거
-                const bl2 = buildingAt(f.x, f.y);
-                if (bl2 && bl2.doorObj) {
-                  const dp2 = doorPts(bl2);
-                  dp2 && (f.tx = dp2.o.x, f.ty = dp2.o.y, f.path = null)
-                } else for (const e of [0, .7, -.7, 1.4, -1.4]) {
-                  const a = l(f.x + 300 * Math.cos(t + e), 40, 3760),
-                    o = l(f.y + 300 * Math.sin(t + e), 40, 2960),
-                    n = ye(a, o);
-                  if (!oe[n[1] * te + n[0]] && !buildingAt(a, o)) {
-                    f.tx = a, f.ty = o, f.path = null;
-                    break
-                  }
+                // [v23] 재도주 목적지도 도달 가능한 지점만 — 검증된 헬퍼 사용
+                const r = pickFleePoint(f, f.threat);
+                r && (f.tx = r.x, f.ty = r.y, f.path = null)
+              }
+              if (f.fleeT <= 0) {
+                f.state = "wander", Vl(f);
+                break
+              }
+              // [v23] 목적지에 닿아도 위협이 남아 있으면 계속 도주한다 —
+              // 300px만 달아난 뒤 총격범 옆에서 배회하던 현상 제거
+              if (lo(f, f.tx, f.ty, f.fleeSpd || 150, o, .12)) {
+                if (t >= 460) f.state = "wander", Vl(f);
+                else if ((f.repickT = (f.repickT || 0) - o) <= 0) {
+                  f.repickT = .6;
+                  const r = pickFleePoint(f, f.threat);
+                  r && (f.tx = r.x, f.ty = r.y, f.path = null)
                 }
-              }(lo(f, f.tx, f.ty, f.fleeSpd || 150, o, .12) || f.fleeT <= 0) && (f.state = "wander", Vl(f));
+              }
               break
             }
             case "stun":
@@ -7326,12 +7391,19 @@ body.touch #slots{bottom:198px}
                 f.state = "wander", Vl(f, !0);
                 break
               }
-              if (lo(f, f.tx, f.ty, .8 * h, o, .08))
-                if (f.svcGo) _l(f);
+              // [v23] 도착 확인 후 서비스 시작 — 벽에 막혀 멈춘 것을 '도착'으로
+              // 오인해 방 반대편에서 계산/서비스를 시작하던 현상 제거
+              if (lo(f, f.tx, f.ty, .8 * h, o, .08)) {
+                if (Math.hypot(f.tx - f.x, f.ty - f.y) > 46) {
+                  const t = Nl(f.visitB);
+                  f.tx = t.x, f.ty = t.y, f.path = null
+                } else if (f.svcGo) _l(f);
                 else {
                   const t = Nl(f.visitB);
                   f.tx = t.x, f.ty = t.y
-                } break;
+                }
+              }
+              break;
             case "toSeat": {
               const t = f.seat;
               if (!t || t.broken) {
@@ -7371,7 +7443,8 @@ body.touch #slots{bottom:198px}
             case "sweep": {
               const a = f.home,
                 l = a.i ? a.a : a.b;
-              lo(f, l.x, l.y, 46, o, .08) && (a.i = a.i ? 0 : 1), Math.random() < 2.4 * o && g.push({
+              // [v23] 실제 도착 시에만 청소 구간을 바꾼다 (막힘을 도착으로 오인 방지)
+              lo(f, l.x, l.y, 46, o, .08) && Math.hypot(l.x - f.x, l.y - f.y) < 26 && (a.i = a.i ? 0 : 1), Math.random() < 2.4 * o && g.push({
                 x: f.x + 15 * Math.cos(f.ang) + e(-3, 3),
                 y: f.y + 15 * Math.sin(f.ang) + e(-3, 3),
                 vx: e(-9, 9),
@@ -7417,7 +7490,8 @@ body.touch #slots{bottom:198px}
                 f.state = "wander", Vl(f), f.mugT = 0;
                 break
               }
-              t > 28 ? ao(f, Ua.x, Ua.y, 125, o) : (f.vx *= Math.exp(-8 * o), f.vy *= Math.exp(-8 * o), f.ang += r(f.ang, Math.atan2(Ua.y - f.y, Ua.x - f.x)) * i(8, o), f.mugT += o, Math.random() < .6 * o && (f.chatT = .9), f.mugT > 1.6 && f.cool <= 0 && f.punchT < 0 && f.stepT <= 0 && fo(f));
+              // [v23] 벽 너머 추격은 경로 탐색으로 — 벽에 비비며 멈추는 현상 제거
+              t > 28 ? navChase(f, Ua.x, Ua.y, 125, o) : (f.vx *= Math.exp(-8 * o), f.vy *= Math.exp(-8 * o), f.ang += r(f.ang, Math.atan2(Ua.y - f.y, Ua.x - f.x)) * i(8, o), f.mugT += o, Math.random() < .6 * o && (f.chatT = .9), f.mugT > 1.6 && f.cool <= 0 && f.punchT < 0 && f.stepT <= 0 && fo(f));
               break
             }
             case "gawk":
@@ -7431,7 +7505,7 @@ body.touch #slots{bottom:198px}
                 f.state = "wander", Vl(f), f.partner = null;
                 break
               }
-              Math.hypot(f.partner.x - f.x, f.partner.y - f.y) > 24 ? ao(f, f.partner.x, f.partner.y, 150, o) : (f.vx *= Math.exp(-8 * o), f.vy *= Math.exp(-8 * o), f.ang += r(f.ang, Math.atan2(f.partner.y - f.y, f.partner.x - f.x)) * i(10, o), f.stepT > 0 && (f.x += f.vx * o, f.y += f.vy * o, ha(f, 9, 0)), f.cool <= 0 && f.punchT < 0 && f.stepT <= 0 && fo(f)), f.hp < 14 && (f.state = "flee", f.fleeT = 8, f.threat = {
+              Math.hypot(f.partner.x - f.x, f.partner.y - f.y) > 24 ? navChase(f, f.partner.x, f.partner.y, 150, o) : (f.vx *= Math.exp(-8 * o), f.vy *= Math.exp(-8 * o), f.ang += r(f.ang, Math.atan2(f.partner.y - f.y, f.partner.x - f.x)) * i(10, o), f.stepT > 0 && (f.x += f.vx * o, f.y += f.vy * o, ha(f, 9, 0)), f.cool <= 0 && f.punchT < 0 && f.stepT <= 0 && fo(f)), f.hp < 14 && (f.state = "flee", f.fleeT = 8, f.threat = {
                 x: f.partner.x,
                 y: f.partner.y
               }, f.partner.state = "wander", f.partner.partner = null, Vl(f.partner), f.partner = null, Ea(f, "못 이겨!", "#f2f2ee"));
@@ -7445,7 +7519,7 @@ body.touch #slots{bottom:198px}
                 Ra(f, Ua.x, Ua.y);
                 break
               }
-              Math.hypot(Ua.x - f.x, Ua.y - f.y) > 28 ? ao(f, Ua.x, Ua.y, 165, o) : (f.vx *= Math.exp(-8 * o), f.vy *= Math.exp(-8 * o), f.ang += r(f.ang, Math.atan2(Ua.y - f.y, Ua.x - f.x)) * i(10, o), f.stepT > 0 && (f.x += f.vx * o, f.y += f.vy * o, ha(f, 9, 0)), f.cool <= 0 && f.punchT < 0 && f.stepT <= 0 && fo(f));
+              Math.hypot(Ua.x - f.x, Ua.y - f.y) > 28 ? navChase(f, Ua.x, Ua.y, 165, o) : (f.vx *= Math.exp(-8 * o), f.vy *= Math.exp(-8 * o), f.ang += r(f.ang, Math.atan2(Ua.y - f.y, Ua.x - f.x)) * i(10, o), f.stepT > 0 && (f.x += f.vx * o, f.y += f.vy * o, ha(f, 9, 0)), f.cool <= 0 && f.punchT < 0 && f.stepT <= 0 && fo(f));
               break;
             case "stalk": {
               if (Ua.dead || Ua.money < 5e3 || Ua.veh) {
@@ -7454,7 +7528,7 @@ body.touch #slots{bottom:198px}
               }
               const t = Math.hypot(Ua.x - f.x, Ua.y - f.y);
               if (t > 30) {
-                if (ao(f, Ua.x, Ua.y, 118, o) && t > 200) {
+                if (navChase(f, Ua.x, Ua.y, 118, o) && t > 200) {
                   f.state = "wander", Vl(f);
                   break
                 }
@@ -7585,7 +7659,7 @@ body.touch #slots{bottom:198px}
           let p = 2 === g ? c.gun : 1 === g ? c.sidearm : "fists";
           if (g < 2 && c.hasTaser && "arrest" === c.state && (c.taserAim >= 0 || c.taserT >= 0) && !Ua.veh && Ua.taserT <= 0 && (p = "taser"), null === c.weapTo && (c.weapTo = c.weap), p !== c.weapTo && c.holT < 0 && (c.weapTo = p, c.holT = 0), c.holT >= 0 ? (c.holT += t, c.holT >= .22 && (c.weap = c.weapTo, c.weapTo = null, c.holT = -1, c.drawT = 0)) : c.drawT < 1 && (c.drawT = Math.min(1, c.drawT + t / .3)), g !== c.lastForce && (1 === g && c.lastForce < 1 ? Ml("경찰이 제압 장비를 꺼냈다!") : 2 === g && c.lastForce < 2 && Ml("경찰이 총을 꺼냈다!"), c.lastForce = g), 0 === go.level && go.tipT <= 0 && ("respond" === c.state || "hunt" === c.state || "arrest" === c.state || "engage" === c.state && !x)) {
             c.state = "patrol";
-            const t = We();
+            const t = We(c);
             c.tx = t.x, c.ty = t.y
           }
           if (x) {
@@ -7609,7 +7683,9 @@ body.touch #slots{bottom:198px}
                 }
                 break
               }
-              loTo(c, c.tx, c.ty, c.speed, t) && (c.state = "hunt"), Math.random() < .25 * t && h < 400 && Ea(c, ["서 쇠!", "경찰이다!", "멈춰!", "움직이지 마!"][a(0, 3)], "#f2f2ee", 640);
+              // [v23] 막힘을 도착으로 오인해 수색(hunt)으로 전환하던 문제 수정 —
+              // 실제로 현장에 도착했을 때만 수색 단계로 넘어간다.
+              loTo(c, c.tx, c.ty, c.speed, t) && (Math.hypot(c.tx - c.x, c.ty - c.y) < 46 ? c.state = "hunt" : c.path = null), Math.random() < .25 * t && h < 400 && Ea(c, ["서 쇠!", "경찰이다!", "멈춰!", "움직이지 마!"][a(0, 3)], "#f2f2ee", 640);
               break;
             case "engage": {
               if (Ua.dead) {
@@ -7740,7 +7816,7 @@ body.touch #slots{bottom:198px}
             case "arrest": {
               if (Ua.dead) {
                 c.state = "patrol";
-                const t = We();
+                const t = We(c);
                 c.tx = t.x, c.ty = t.y, c.cuffT = 0;
                 break
               }
@@ -7803,7 +7879,7 @@ body.touch #slots{bottom:198px}
                 else if (go.level > 0 || go.tipT > 0) tl - bo > 4 && (Ml("경찰이 체포를 시도한다!"), bo = tl), c.state = "arrest";
                 else {
                   c.state = "patrol";
-                  const t = We();
+                  const t = We(c);
                   c.tx = t.x, c.ty = t.y
                 }
                 break
@@ -7816,6 +7892,12 @@ body.touch #slots{bottom:198px}
                 break
               }
               if (loTo(c, c.tx, c.ty, .78 * c.speed, t)) {
+                // [v23] 막힘을 도착으로 오인해 수색 지점을 갈아치우지 않는다 —
+                // 실제로 근처에 왔을 때만 다음 수색 지점을 고른다.
+                if (Math.hypot(c.tx - c.x, c.ty - c.y) >= 50) {
+                  c.path = null;
+                  break
+                }
                 (c.scanCd || 0) <= 0 && (c.scanT = e(1.6, 3), c.scanBase = c.ang, c.scanCd = 7);
                 // [v16] 건물 진입 2단 동선: 마지막 목격 위치가 건물 내부면 loTo가
                 // 문 앞(외부 접근점) → 문 통과(내부 진입점) 순서로 우회시킨다
@@ -7860,7 +7942,13 @@ body.touch #slots{bottom:198px}
                     x: c.lx + e(-260, 260),
                     y: c.ly + e(-260, 260)
                   };
-                  c.tx = l(t.x, 60, 3740), c.ty = l(t.y, 60, 2940)
+                  const nx = l(t.x, 60, 3740),
+                    ny = l(t.y, 60, 2940);
+                  // [v23] 수색 목적지도 실제로 걸어갈 수 있는 곳으로 보정
+                  if (buildingAt(nx, ny) || !navFree(nx, ny) || !navLinked(c, nx, ny)) {
+                    const w = We(c);
+                    c.tx = w.x, c.ty = w.y
+                  } else c.tx = nx, c.ty = ny
                 }
               }
               break;
@@ -7910,8 +7998,9 @@ body.touch #slots{bottom:198px}
                 break
               }
               if (lo(c, c.tx, c.ty, 76, t)) {
-                c.pWait = e(1.4, 3.6);
-                const t = We();
+                // [v23] 실제 도착 시에만 잠시 서 있고, 막혔으면 도달 가능한 새 목적지로
+                Math.hypot(c.tx - c.x, c.ty - c.y) < 40 && (c.pWait = e(1.4, 3.6));
+                const t = We(c);
                 c.tx = t.x, c.ty = t.y
               }
           }
@@ -8129,7 +8218,7 @@ body.touch #slots{bottom:198px}
             if (t) {
               const e = Fo(t.x, t.y, 1);
               e.role = "beat", e.state = "patrol";
-              const a = We();
+              const a = We(e);
               e.tx = a.x, e.ty = a.y
             }
           }
