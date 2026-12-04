@@ -21,8 +21,24 @@
     t.standT > .6 && (t.pFailT = 0);
     if (t.standT > 2.5 && !t.rescue) {
       t.standT = 0, t.pathTx = void 0, t.pathTy = void 0;
-      const ed = escDir(t);
-      t.path = [[t.x + Math.cos(ed) * 60, t.y + Math.sin(ed) * 60]]
+      // [v36] 대기 탈출 실패 누적 → 구출 슬립 — 대기 중엔 eo가 속도 0으로 호출되어
+      // 끼임 감지·언스틱·구출 사다리 전체가 발화하지 않는다(파편 포켓 위 무한 대기의
+      // 사각지대). 60px 탈출 다리 2회 실패 시 반경을 3칸씩 늘려가며 가장 가까운
+      // 자유 칸으로 몸을 밀어낸다. 정상 재탐색 성공 시 단계는 리셋된다.
+      if ((t.standEsc || 0) >= 2) {
+        t.standEsc = 0;
+        t.rescueDeep = Math.min(9, 3 * ((t.standDeep || 0) + 1));
+        const rc = rescueTarget36(t);
+        rc ? (dust(t.x, t.y), V28n.rescue++, t.rescue = {
+          x: rc[0] * Qt + 10,
+          y: rc[1] * Qt + 10,
+          T: .4
+        }, t.standDeep = Math.min(4, (t.standDeep || 0) + 1), t.lastRescueT = tl) : t.standDeep = 0
+      } else {
+        t.standEsc = (t.standEsc || 0) + 1;
+        const ed = escDir(t);
+        t.path = [[t.x + Math.cos(ed) * 60, t.y + Math.sin(ed) * 60]]
+      }
     }
     return eo(t, e, a, 0, n, 0), !1
   }

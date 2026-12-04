@@ -266,11 +266,13 @@
               // [v30.4] sameSpace 제거 — ga()가 벽·닫힌 문을 정확히 막으므로 열린 문 너머
               // 겨눔도 인정한다. 기존엔 가게 안쪽에서 경찰을 겨눠도 ko가 안 켜져
               // 경찰 전체가 '무장 위협 3단계' 판정을 받지 못했다.
-              if (!(f > 720) && !(Math.abs(r(t, Math.atan2(l, a))) > .45) && ga(Ua.x, Ua.y, e.x, e.y, !0)) return !0
+              // [v36] 겨눔 인정 콘 ±26°→±35° — strafe 흔들림에 콘이 자주 깨져 ko가 끊기면
+              // 독트린이 '비위협 무장'으로 후퇴한다. 지속도 1.4→2초.
+              if (!(f > 720) && !(Math.abs(r(t, Math.atan2(l, a))) > .6) && ga(Ua.x, Ua.y, e.x, e.y, !0)) return !0
             }
             return !1
           // [v29] ko 지속 1→1.4초 — 마우스 흔들림으로 독트린이 뒤집히지 않게. 중계 토스트는 제거
-}()) ko = 1.4, So <= 0 && (So = 7, vo(.45, Ua.x, Ua.y));
+}()) ko = 2, So <= 0 && (So = 7, vo(.45, Ua.x, Ua.y));
         else if (Ua.aiming) {
           const t = function() {
             if (!Ua.aiming || Ua.dead) return null;
@@ -1161,6 +1163,9 @@
           }
           if (x) {
             if (go.sinceSeen = 0, c.lx = Ua.x, c.ly = Ua.y, c.lostT = 0, c.lvx = Ua.vx, c.lvy = Ua.vy,
+            // [v36] 새 목격 = 추론 리셋 — 수색 예측이 진행형(거리 누적)이므로 목격 시마다
+            // 수색 단계를 0으로 되돌려 다시 가까운 곳부터 추론한다
+            c.searchN = 0,
             // [v32] 무장 확인 — 총을 든 용의자를 목격할 때마다 전역 기억을 갱신한다(120초 유지)
             To() && (Ku = tl),
             // [v30.3] 용의자 건물 전파 — 경찰이 플레이어를 보고 그 위치(또는 진행 방향 앞쪽)가
@@ -1228,7 +1233,7 @@
                   arr = gaW(c.x, c.y, dp2.x, dp2.y) && Math.hypot(c.x - dp2.x, c.y - dp2.y) > 130 ? ao(c, dp2.x, dp2.y, sp, t) : loTo(c, c.tx, c.ty, sp, t)
                 } else arr = gaW(c.x, c.y, c.tx, c.ty) && Math.hypot(c.x - c.tx, c.y - c.ty) > 130 ? ao(c, c.tx, c.ty, sp, t) : loTo(c, c.tx, c.ty, sp, t);
                 arr && (c.state = "hunt")
-              })(), Math.random() < .25 * t && h < 400 && Ea(c, ["서 쇠!", "경찰이다!", "멈춰!", "움직이지 마!"][a(0, 3)], "#f2f2ee", 640);
+              })(), exitHelp36(c, t), Math.random() < .25 * t && h < 400 && Ea(c, ["서 쇠!", "경찰이다!", "멈춰!", "움직이지 마!"][a(0, 3)], "#f2f2ee", 640);
               break;
             case "engage": {
               if (Ua.dead) {
@@ -1264,7 +1269,10 @@
               //             반복되던 버그를 제거.
               const y = Math.atan2(Ua.y - c.y, Ua.x - c.x),
                 // [v21] 조준 판정 교체 — 총을 들고 상대(경찰) 쪽을 바라보면 조준. 단, 경찰이 직접 나를 보고 있을 때만(못 보는 각도면 가만히)
-                o = To() && h < 700 && Math.abs(r(Hl(), y + Math.PI)) < .5 && x,
+              // [v36] 겨눔 판정 확대 ±29°→±43° — 경찰이 strafe로 흔들면 조준선이 콘을 벗어나
+              // '겨눈 적 없다'로 판정되고 경고 3초 카운트다운을 타게 된다(사용자 보고:
+              // 총 겨누면 3초 뒤에 총 맞는 것의 직접 원인). 실제 총구 방향 기준으로 관용화.
+              o = To() && h < 700 && Math.abs(r(Hl(), y + Math.PI)) < .75 && x,
                 freshAim = o && !c.lastAimAt && (void 0 === c.aimLostT || (c.aimLostT || 0) > .8);
               c.aimLostT = o ? 0 : Math.min(3, (c.aimLostT || 0) + t), // [v19] 조준 반응: 근거리 경찰만 회피 동작을 하고, 나머지는 즉각 사격 대응 — 전원이 같이 흐느적거리는 현상 제거
               // [r9] 겨눔 대응 단축 — 겨눔당한 경찰은 0.05~0.18초 내 반응해 사격 개시(티어2는 0.05~0.1)
@@ -1287,7 +1295,9 @@
               // [v33] 인질 독트린 — 플레이어가 산 인질을 붙잡고 있으면 경찰은 인질을 위해
               // 발포를 보류한다(경찰 본인을 직접 겨눈 경우만 정당방위). 인질이 죽으면 전원 개화.
               const hos32 = Ua.drag && Ua.drag.p && !Ua.drag.p.dead && "cop" !== Ua.drag.p.kind;
-              c.holdFire = !(Bo() || atro || o && c.reactT <= 0 || Ua.sinceShot < 6 && x || c.warnT > 3) || hos32 && x && !o;
+              // [v36] 조준 중 경고 단축 — 플레이어가 경찰 방향으로 총구를 유지하는 동안(ko 활성)
+              // 경고 카운트다운을 3초→0.8초로 압축한다. 비조준 무장은 기존대로 3초.
+              c.holdFire = !(Bo() || atro || o && c.reactT <= 0 || Ua.sinceShot < 6 && x || c.warnT > 3 || ko > 0 && x && h < 560 && c.warnT > .8) || hos32 && x && !o;
               // [v31] 대치 타이머 — cross30(대상 실내)이면 경고 자세 자체를 진입 카운트다운으로:
               // 실내 3.5초·실외 5초면 진입 명령(Io). 기존 8초 한계는 '문 앞 원돌기'의 시간 예산이었다.
               (c.holdFire && Eo() >= 2 || cross30 && c.holdFire) && h < 520 ? (c.standoffT = (c.standoffT || 0) + t, c.standoffT > (mustClear ? 3 : cross30 ? 3.5 : 5) && Io <= 0 && (Io = 12, c.standoffT = 0, c.cuffT = 0, tl - bo > 3.5 && (bo = tl, Ea(c, "겨눔을 풀어라! 다가간다!", "#f2f2ee", 620)))) : c.standoffT = Math.max(0, (c.standoffT || 0) - 2 * t), c.holdFire !== c.lastHold && (c.holdFire || (c.burstCool = Math.min(c.burstCool, .22), c.burst = "smg" === c.gun ? 5 : 2), c.lastHold = c.holdFire), c.holdFire && tl - Po > 3.4 && (Po = tl, hos32 ? Ea(c, ["인질극이냐! 진정해라!", "총 내리고 인질을 놓아라!", "발포하지 마라! 인질이 있다!"][a(0, 2)], "#f2f2ee", 620) : Ea(c, ["총을 내려놓아라!", "손을 들어!", "겨누지 마라!"][a(0, 2)], "#f2f2ee", 620)), c.strafeT -= t;
@@ -1512,12 +1522,13 @@
                 }
                 if (bt34) {
                   Math.hypot(c.tx - bt34.x, c.ty - bt34.y) > 40 && (c.tx = bt34.x, c.ty = bt34.y, c.path = null, c.pathTx = void 0, c.pathTy = void 0);
-                  s(c.x, c.y, bt34.x, bt34.y) < 4900 && (c.lx = bt34.x, c.ly = bt34.y, c.lvx = 0, c.lvy = 0, blTrail30.splice(blTrail30.indexOf(bt34), 1))
+                  s(c.x, c.y, bt34.x, bt34.y) < 4900 && (c.lx = bt34.x, c.ly = bt34.y, c.lvx = 0, c.lvy = 0, blTrail30.splice(blTrail30.indexOf(bt34), 1), c.searchN = 0)
                 }
               }
               if (loTo(c, c.tx, c.ty, .85 * c.speed, t)) {
                 // [v32] 수색 스캔 단축 1.6~3s→1.1~2.1s·재스캔 쿨 7→5 — 수배자 수색 체감 개선
-                (c.scanCd || 0) <= 0 && (c.scanT = e(1.1, 2.1), c.scanBase = c.ang, c.scanCd = 5);
+                // [v36] 고수배 경계 단축 — 3성↑에선 두리번을 0.6~1.2초로 줄여 수색 템포를 올린다
+                (c.scanCd || 0) <= 0 && (c.scanT = e(1.1, 2.1) * (go.level >= 3 ? .55 : 1), c.scanBase = c.ang, c.scanCd = 5);
                 // [v16] 건물 진입 2단 동선: 마지막 목격 위치가 건물 내부면 loTo가
                 // 문 앞(외부 접근점) → 문 통과(내부 진입점) 순서로 우회시킨다
                 // [v27b] 수색 건물 확장 — 플레이어를 직접 못 본 경찰은 lx(자기 목격지)가 거리/다른
@@ -1543,13 +1554,22 @@
                     x: c.lx,
                     y: c.ly
                   };
-                  // [v31] 수색점 후보 8→14 — 가구 조밀한 실내는 자유 칸이 적어 8회 시도로는
-                  // 전부 벽에 걸려 문 앞 수색으로만 떨어지는 경우가 있었다
-                  // [v32] 수색 반경 170→110 — 마지막 목격지 '주변'을 촘촘히 훑는다(진열대
-                  // 뒤 소실 대상을 넓은 반경으로 어슬뿌지다 놓치던 수색 비효율 제거)
-                  // [v35] 정확 좌표 우선 — 목격 지점 그 자체와 바로 옆 2곳을 먼저 시도한다
-                  // (무작위 확산만 쓰면 목표에 수렴하지 못하고 떠돌았다)
-                  for (const ex35 of [[hs.x, hs.y], [hs.x + 26, hs.y - 20], [hs.x - 26, hs.y + 20]]) {
+                  // [v36] 실내 전각 수색 — 3번째 수색마다 건물 내 '목표 지점에서 가장 먼'
+                  // 자유 칸으로 날아가 방을 통째로 훑는다. 기존엔 목격지 ±110px만 무작위로
+                  // 돌라 막힌 벽 뒤 방은 영원히 수색하지 못했다(사용자 보고: 벽 뒤 숨으면 두리번만).
+                  c.sweep36 = (c.sweep36 || 0) + 1;
+                  if (c.sweep36 % 3 === 0) {
+                    let far36 = null, fd36 = -1;
+                    for (let yy = lb.y + 30; yy < lb.y + lb.h - 30; yy += 24)
+                      for (let xx = lb.x + 30; xx < lb.x + lb.w - 30; xx += 24) {
+                        const nc36 = ye(xx, yy);
+                        if (oe[nc36[1] * te + nc36[0]]) continue;
+                        const dd36 = s(xx, yy, hs.x, hs.y) + .3 * s(xx, yy, c.x, c.y);
+                        dd36 > fd36 && (fd36 = dd36, far36 = { x: xx, y: yy })
+                      }
+                    far36 && (c.tx = far36.x, c.ty = far36.y, t = !0)
+                  }
+                  if (!t) for (const ex35 of [[hs.x, hs.y], [hs.x + 26, hs.y - 20], [hs.x - 26, hs.y + 20]]) {
                     const exx = l(ex35[0], lb.x + 30, lb.x + lb.w - 30),
                       exy = l(ex35[1], lb.y + 30, lb.y + lb.h - 30),
                       nc0 = ye(exx, exy);
@@ -1593,8 +1613,26 @@
                   // [v30.3] 마지막 목격 '당시의 이동 방향'으로 수색점을 예측한다 — 기존엔 현재
                   // 속도(플레이어가 숨어 멈추면 0)를 써서 목격지 주변만 무작위로 헤맸다.
                   // 이제 숨어도 도망 간 방향을 앞질러 수색하고, 예측점이 건물이면 그 건물로 지정한다.
-                  let px30 = c.lx + 1.5 * (c.lvx || 0) + e(-90, 90),
-                    py30 = c.ly + 1.5 * (c.lvy || 0) + e(-90, 90);
+                  // [v36] 진행형 추론 — 예측 거리를 수색 단계마다 늘린다(1.5→3→4.5→6초분).
+                  // 기존 1.5초 고정은 갈림길 꺾임 이후 영원히 같은 반경만 맴돌았다(사용자 보고:
+                  // 코너로 꺾으면 모든 경찰이 수색 포기). 늦게 본 속도가 ~0이면(숨어들 때) 목격지
+                  // 주위를 황금각으로 회전하며 확장 링 수색을 한다.
+                  const sn36 = Math.min(4, c.searchN || 0),
+                    lvx36 = c.lvx || 0, lvy36 = c.lvy || 0, lv36 = Math.hypot(lvx36, lvy36);
+                  let px30, py30;
+                  if (!isFinite(c.lx) || !isFinite(c.ly)) {
+                    // [v36] 목격 정보가 없는 출동 경찰 폴백 — lx/ly NaN이면 예측점이 NaN이 되어
+                    // 이동 자체가 죽는다. 신고 좌표로 대체한다.
+                    c.lx = isFinite(go.ax) ? go.ax : c.x, c.ly = isFinite(go.ay) ? go.ay : c.y, c.lvx = 0, c.lvy = 0
+                  }
+                  if (lv36 < 20) {
+                    const ra36 = 2.39996 * (c.searchN || 0);
+                    px30 = c.lx + Math.cos(ra36) * (90 + 120 * sn36), py30 = c.ly + Math.sin(ra36) * (90 + 120 * sn36)
+                  } else {
+                    const adv36 = 90 + 150 * sn36;
+                    px30 = c.lx + lvx36 / lv36 * adv36, py30 = c.ly + lvy36 / lv36 * adv36
+                  }
+                  px30 += e(-60, 60), py30 += e(-60, 60);
                   const pb30 = buildingAt(px30, py30);
                   if (pb30 && pb30.enter && pb30.doorObj) {
                     go.susBld = pb30, go.susT = tl;
@@ -1603,6 +1641,7 @@
                   }
                   c.tx = l(px30, 60, 3740), c.ty = l(py30, 60, 2940)
                 }
+                c.searchN = Math.min(6, (c.searchN || 0) + 1);
               }
               break;
             case "direct": {

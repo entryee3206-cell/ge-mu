@@ -38,6 +38,8 @@
     },
     calm: () => { go.level = 0, go.tipT = 0, go.sinceCrime = 99, go.sinceSeen = 99, go.pend = null, calmCivilians(); for (const c of C) c.dead || (c.state = "patrol", c.tx = c.x + e(-100, 100), c.ty = c.y + e(-100, 100), c.atrocity = 0, c.gunViol = 0); for (const c of A) "police" === c.kind && c.mission && (c.mission = null, c.sirenOn = !1); L.alarmStop(), Ml("디버그: 상황 초기화") },
     v30: () => ({ cams: cams30.length, busPax: (A.find(c => "bus" === c.kind) || {}).pax ? (A.find(c => "bus" === c.kind).pax || []).length : -1 }),
+    // [v36] 네비/스틱 계측 노출 — stand: 탐색 실패 대기, rescue: 구출 슬립, merged: 틈 병합
+    v28: () => V28n,
     foodItems: foodItems,
     foods: () => Ua.foods,
     cops: () => C,

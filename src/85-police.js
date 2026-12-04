@@ -130,6 +130,13 @@
       if (e.length < Re.length && Math.random() < 1.4 * t) {
         const t = Re.find(t => !e.some(e => s(e.x, e.y, t.x, t.y) < 4900));
         if (t) {
+          // [v36] 포스트 착지 보정 — 포스트가 가구(solid) 사각형 안에 있으면 경찰이 그 자리에
+          // 영구 접착된다(경찰서 포스트 0이 커피머신 안에 있었음). 의자 포스트는 착석 위치라
+          // 그대로 두고, 나머지는 가장 가까운 자유 칸으로 옮겨 저장한다(Re 항목 자체 수정).
+          if (!t.chair) {
+            const s36 = de(ye(t.x, t.y)[0], ye(t.x, t.y)[1], 3);
+            s36 && (t.x = s36[0] * Qt + 10, t.y = s36[1] * Qt + 10);
+          }
           const e = Fo(t.x, t.y, 1);
           e.role = "station", e.post = t, e.state = "direct", e.tx = e.x, e.ty = e.y
         }

@@ -895,7 +895,11 @@
         // 언스틱 ↔ 잠깐 이동 ↔ 재끼임 반복에선 stuckT가 매번 0으로 리셋돼
         // 'stuckT>2.2' 조건이 영원히 충족되지 않았다(계측: 붙벽 경찰 U 반복 30초+).
         if ((t.unstickN || 0) >= 4 || (t.unstickN || 0) >= 2 && t.stuckT > 2.2) {
-          const rc = de(ye(t.x, t.y)[0], ye(t.x, t.y)[1], 6);
+          // [v36] 구출 슬립 심화 — 직전 구출이 6초 안에 있었다면 같은 자리에서 다시 막힌
+          // 것(방금 구출이 무의미했다는 뜻). 탐색 반경을 3칸씩 키워 진짜 빠져나갈 칸까지
+          // 밀어낸다. 기존엔 항상 반경 6칸으로 리셋돼 근방 자유 칸 무한 왕복이 가능했다.
+          t.rescueDeep = t.lastRescueT && tl - t.lastRescueT < 6 ? Math.min(12, (t.rescueDeep || 0) + 3) : 0;
+          const rc = rescueTarget36(t);
           rc ? (dust(t.x, t.y), V28n.rescue++, t.rescue = {
             x: rc[0] * Qt + 10,
             y: rc[1] * Qt + 10,
@@ -939,7 +943,7 @@
     if (t.rescue) {
       const rd = Math.hypot(t.rescue.x - t.x, t.rescue.y - t.y);
       if ((t.rescue.T -= n) <= 0 || rd < 6) {
-        dust(t.x, t.y), t.rescue = null, t.path = null, t.pathTx = void 0, t.pathTy = void 0, t.stuckT = 0, t.unstickN = 0, t.vx = t.vy = 0
+        dust(t.x, t.y), t.rescue = null, t.path = null, t.pathTx = void 0, t.pathTy = void 0, t.stuckT = 0, t.lastRescueT = tl, t.unstickN = 0, t.vx = t.vy = 0
       } else {
         const rs = Math.min(340 * n, rd),
           ra = Math.atan2(t.rescue.y - t.y, t.rescue.x - t.x);
@@ -975,7 +979,11 @@
       // [v26] 언스틱 4회 반복 실패 시 구출 슬립(rubCheck와 동일 사유)
       if (t.stuckT > .7 && !t.unstick && !t.rescue) {
         if ((t.unstickN || 0) >= 4 || (t.unstickN || 0) >= 2 && t.stuckT > 2.2) {
-          const rc = de(ye(t.x, t.y)[0], ye(t.x, t.y)[1], 6);
+          // [v36] 구출 슬립 심화 — 직전 구출이 6초 안에 있었다면 같은 자리에서 다시 막힌
+          // 것(방금 구출이 무의미했다는 뜻). 탐색 반경을 3칸씩 키워 진짜 빠져나갈 칸까지
+          // 밀어낸다. 기존엔 항상 반경 6칸으로 리셋돼 근방 자유 칸 무한 왕복이 가능했다.
+          t.rescueDeep = t.lastRescueT && tl - t.lastRescueT < 6 ? Math.min(12, (t.rescueDeep || 0) + 3) : 0;
+          const rc = rescueTarget36(t);
           rc ? (dust(t.x, t.y), V28n.rescue++, t.rescue = {
             x: rc[0] * Qt + 10,
             y: rc[1] * Qt + 10,
@@ -1020,8 +1028,34 @@
       } else {
         ic && he--, t.standT = 0;
         const l = function(t, e, a, l, o) {
-          const [n, i] = ye(t, e), [r, s] = ye(a, l), f = de(n, i, 6);
-          let c = de(r, s, 4);
+          const [n, i] = ye(t, e), [r, s] = ye(a, l);
+          // [v36] 스냅 신뢰성 — 가장 가까운 자유 칸이 가구·벽 건너편이면 경로의 첫/마지막
+          // 웨이포인트가 물리적으로 도달 불가능한 지점이 된다 → '경로는 매번 생기는데 못
+          // 따라감' 오실레이션(경찰서 냉동 경찰의 직접 원인). 링 순서로 자유 칸을 찾되,
+          // ① 몸 위치에서 너비 직선(gaW)으로 실제로 닿는 칸이고 ② 고립 파편 지역(≤40칸
+          // BFS 한계)이 아닌 칸을 우선한다. 둘 다 없으면 기존 de 동작으로 폴백.
+          // regionBig36은 모듈 레벨(40-buildings-nav)의 것을 사용한다.
+          const snap36 = (cx, cy, rad, px, py) => {
+            if (!oe[cy * te + cx]) return [cx, cy];
+            let fb = null;
+            for (let rr = 1; rr <= rad; rr++) {
+              let bigHit = null;
+              for (let dy = -rr; dy <= rr; dy++)
+                for (let dx = -rr; dx <= rr; dx++) {
+                  if (Math.max(Math.abs(dx), Math.abs(dy)) !== rr) continue;
+                  const gx = cx + dx, gy = cy + dy;
+                  if (gx < 0 || gy < 0 || gx >= te || gy >= ee || oe[gy * te + gx]) continue;
+                  const gi = gy * te + gx;
+                  if (!gaW(px, py, gx * Qt + 10, gy * Qt + 10)) continue;
+                  if (!fb) fb = [gx, gy];
+                  if (regionBig36(gi)) { bigHit = [gx, gy]; break }
+                }
+              if (bigHit) return bigHit
+            }
+            return fb || de(cx, cy, rad);
+          };
+          const f = snap36(n, i, 6, t.x, t.y);
+          let c = snap36(r, s, 4, a, l);
           if (!f || !c) return null;
           const h = f[1] * te + f[0];
           let y = c[1] * te + c[0];
@@ -1137,6 +1171,8 @@
           }
           return m
         }(t.x, t.y, e, a, ic);
+        // [v36] 경로 확보 성공 시 대기 탈출 실패 카운터 리셋
+        l && (t.standEsc = 0, t.standDeep = 0);
         if (t.pathTx = e, t.pathTy = a, t.pi = 0, t.path = l, !l) {
           // [v27b] 실패 시 유예 시간 기록 — 유예 동안은 ao(직진+언스틱)로 몸을 빼낸 뒤 재탐색
           t.pFailT = tl + .45;
@@ -1150,7 +1186,11 @@
       }
     }
     const r = t.path;
-    for (; t.pi < r.length - 1 && Math.hypot(r[t.pi][0] - t.x, r[t.pi][1] - t.y) < ("civ" === t.kind ? 17 : 10);) t.pi++;
+    // [v36] 웨이포인트 전진 임계 완화 — 벽·가구 미끄럼 이동은 웨이포인트에 정확히 도달하지
+    // 못하고 11~13px에서 진동하며 안정화된다. 경찰 임계 10px로는 pi가 영원히 못 넘어가
+    // 같은 웨이포인트를 두고 무한 진동(경찰서 냉동의 직접 원인 중 하나). 기본 16px,
+    // 끼임 중엔 24px까지 넓혀 진행을 보장한다(셀 20px보다 작아 코너 월통과는 없음).
+    for (; t.pi < r.length - 1 && Math.hypot(r[t.pi][0] - t.x, r[t.pi][1] - t.y) < ("civ" === t.kind ? 17 : t.stuckT > .3 ? 24 : 16);) t.pi++;
     const s = r[t.pi],
       f = t.pi === r.length - 1,
       c = Math.hypot(s[0] - t.x, s[1] - t.y),

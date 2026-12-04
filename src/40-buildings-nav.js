@@ -538,6 +538,92 @@
     mat: "metal",
     hp: 80
   }), _t(t.x + 30, t.y, t.f);
+  // [v36] 파편 판별 — idx 칸에서 BFS 40칸을 못 채우면 고립 파편 지역(네비 사각지대)
+  function regionBig36(idx) {
+    if (oe[idx]) return !1;
+    const q = [idx], seen = new Set(q);
+    for (let k = 0; k < q.length && k < 40; k++) {
+      const cur = q[k], cx = cur % te, cy = (cur - cx) / te;
+      for (let d = 0; d < 8; d++) {
+        const nx = cx + ae[d], ny = cy + le[d];
+        if (nx < 0 || ny < 0 || nx >= te || ny >= ee) continue;
+        const ni = ny * te + nx;
+        if (oe[ni] || seen.has(ni)) continue;
+        if (ae[d] && le[d] && (oe[cy * te + nx] || oe[ny * te + cx])) continue;
+        seen.add(ni), q.push(ni);
+        if (q.length >= 40) return !0
+      }
+    }
+    return q.length >= 40
+  }
+  // [v36] 구출 목표 탐색 — 가장 가까운 자유 칸이 파편이면 구출이 무의미하다(제자리 왕복).
+  // 반경 6→9→12→15로 확대하며 '대형 지역(파편 아님)' 자유 칸을 우선 찾는다.
+  function rescueTarget36(t) {
+    const [cx, cy] = ye(t.x, t.y), deep = Math.min(3, t.rescueDeep || 0);
+    let any = null;
+    for (const rad of [6 + 3 * deep, 9 + 3 * deep, 12 + 3 * deep, 16]) {
+      for (let rr = 1; rr <= rad; rr++)
+        for (let dy = -rr; dy <= rr; dy++)
+          for (let dx = -rr; dx <= rr; dx++) {
+            if (Math.max(Math.abs(dx), Math.abs(dy)) !== rr) continue;
+            const gx = cx + dx, gy = cy + dy;
+            if (gx < 0 || gy < 0 || gx >= te || gy >= ee || oe[gy * te + gx]) continue;
+            const idx = gy * te + gx;
+            if (regionBig36(idx)) return [gx, gy];
+            if (!any) any = [gx, gy]
+          }
+      if (any && rad >= 16) return any
+    }
+    return any || de(cx, cy, 6)
+  }
+  // [v36] 문 통과 구출 — respond 경찰이 실내↔실외 경계에서 1.2초 창 기준 26px 미만으로
+  // 밖에 나와있는 상태가 2번 반복되면(예산 소진·A* 간헐 실패·스냅 점프의 복합 결과)
+  // 목표 건물의 문 접근점으로 몸을 밀어준다. 밖→안이면 문 안쪽 접근점(dp.i), 안→밖이면
+  // 바깥 접근점(dp.o). rescue 슬립은 충돌을 무시하고 미끄러지므로 정상적으로 걸었을
+  // 통과 가능한 문을 확실히 통과시킨다. 문에서 520px 내에서만 발동(원거리 오작동 방지).
+  function exitHelp36(c, dt) {
+    if (c.dead || c.rescue || c.veh || c.downT > 0) return;
+    // [v36 v2] 파편·차단 셀 위 직접 구출 — 서 있는 칸 자체가 네비 사각지대(파편 지역 또는
+    // 가구 클리어런스 차단 셀)면 그 자리에서는 무엇을 해도 해결되지 않는다. 대형 지역 자유
+    // 칸으로 즉시 밀어낸다(3초 쿨, 반경 단계 확대).
+    {
+      const [ecx, ecy] = ye(c.x, c.y), eidx = ecy * te + ecx;
+      if ((oe[eidx] || !regionBig36(eidx)) && (!c.fragCd36 || tl - c.fragCd36 > 3)) {
+        const rc = rescueTarget36(c);
+        if (rc && regionBig36(rc[1] * te + rc[0])) {
+          c.fragCd36 = tl + 3, c.fragDeep36 = Math.min(4, (c.fragDeep36 || 0) + 1), c.rescueDeep = c.fragDeep36;
+          dust(c.x, c.y), V28n.rescue++, c.path = null, c.pathTx = void 0, c.pathTy = void 0;
+          c.rescue = { x: rc[0] * Qt + 10, y: rc[1] * Qt + 10, T: .8 };
+          return
+        }
+        c.fragCd36 = tl + 3, c.fragDeep36 = 0
+      }
+    }
+    if (!c.exitW36 || c.exitW36 <= 0) { c.exitW36 = 1.2, c.exitWX36 = c.x, c.exitWY36 = c.y; return }
+    c.exitW36 -= dt;
+    if (c.exitW36 > 0) return;
+    c.exitW36 = 1.2;
+    const net = Math.hypot(c.x - c.exitWX36, c.y - c.exitWY36);
+    const sb = buildingAt(c.x, c.y), tb = buildingAt(c.tx || 1e9, c.ty || 1e9);
+    const inside36 = !!(sb && sb.enter), targetInside36 = !!(tb && tb.enter);
+    const cross36 = inside36 !== targetInside36 || inside36 && targetInside36 && sb !== tb;
+    if (!cross36) { c.exitT36 = 0, c.doorT36 = 0; return }
+    // 끼임 창: 누적형(넓은 이동 창 1회가 누적을 완전히 지우지 않는다)
+    c.exitT36 = Math.max(0, (c.exitT36 || 0) + (net < 26 ? 1.2 : -0.6));
+    const dpB = inside36 ? sb : tb;
+    const dp36 = dpB && dpB.doorObj ? doorPts(dpB) : null;
+    // 보조 트리거: 목표 건물 문에서 120px 안을 6초 이상 배회하면 확정 실패로 간주
+    const nearDoor36 = !!dp36 && Math.hypot(c.x - dp36.o.x, c.y - dp36.o.y) < 120;
+    c.doorT36 = nearDoor36 ? (c.doorT36 || 0) + 1.2 : 0;
+    if ((c.exitT36 > 2.2 || c.doorT36 > 6) && (!c.exitCd36 || tl - c.exitCd36 > 5)) {
+      if (dp36 && Math.hypot(c.x - dp36.o.x, c.y - dp36.o.y) < 520 && !Ua.dead) {
+        const tgt = inside36 ? dp36.o : dp36.i;
+        c.exitT36 = 0, c.doorT36 = 0, c.exitCd36 = tl, c.path = null, c.pathTx = void 0, c.pathTy = void 0;
+        dust(c.x, c.y), V28n.rescue++;
+        c.rescue = { x: tgt.x, y: tgt.y, T: 1.4 }
+      } else { c.exitT36 = 0, c.doorT36 = 0 }
+    }
+  }
   function buildNav() {
     oe.fill(0);
     for (const t of Z) {
@@ -546,9 +632,13 @@
       // 실내를 13px 기준으로 쪼개 네비 지역이 파편화되고, 지역이 어긋난 목표는 벽 근처로
       // 재스냅돼 경찰이 벽을 뚫으려고 비끼는(떠돌이) 문제의 온상이었다. 실내 벽 두께 16px는
       // 11px 여유로도 통과 불가(관통 없음), 통로는 더 많이 열린다.
+      // [v36] 실내 11→9px — 11px로는 문 주변 대기 가구(waitrow 등)와 카운터 사이 통로가
+      // 여전히 닫혀 경찰서 이탈이 3명 중 1명 실패(실측). 9px(충돌 반경과 동일, 물리 통과
+      // 가능 최소 폭)로 열면 3/3 이탈. 웨이포인트 전진 임계 완화(16/24px)와 스냅 신뢰성으로
+      // '몸 비끼기' 부작용은 흡수된다. 실내에 한정 — 실외는 13px 유지.
       const c35 = buildingAt(t.x + t.w / 2, t.y + t.h / 2),
         inB35 = c35 && c35.enter,
-        cl35 = inB35 ? 11 : 13,
+        cl35 = inB35 ? 9 : 13,
         e = Math.max(0, Math.floor((t.x - cl35) / Qt)),
         a = Math.min(te - 1, Math.floor((t.x + t.w + cl35) / Qt)),
         o = Math.max(0, Math.floor((t.y - cl35) / Qt)),
