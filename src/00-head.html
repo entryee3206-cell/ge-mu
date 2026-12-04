@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<!--
+  =============================================================
+  도시 샌드박스 v30 — 사용자 요청 17개 항목 구현
+  =============================================================
+   1. 자전거 바퀴 — 위에서 보면 원이 아니라 진행 방향으로 눕혀진
+      가는 캡슐(타이어 단면). 시민 자전거(Kn)·탑승 자전거(qn) 모두 수정.
+   2. 신호등 — 교차로 4방향 접근로마다 far-side 우측 코너에 헤드 1기씩
+      총 4기 + 교차로 중심 방향 마스트 암. 실제 도시 신호등 배치.
+   3. 강도 협박 — 직원에게 E로 협박. 무장에 따라 순종도·금액·거절 여부가
+      달라지고(주먹=거절, 근접=느린 순응, 권총=즉시, 중화기=대금),
+      직원이 움츠러들어 계산 서랍을 열고 현금 번들을 두 손으로 내미는
+      모션(drawPayAnim30)과 지폐 파티클 추가. E는 1번 키 대신 직접 협박.
+   4. 교통 체증 — (1)교차로 박스 안에서 신호로 새로 정지하지 않고,
+      (2)빨간불 7초 초과 대기 시 서행 통과, (3)9초 이상 정지 시 앞이
+      비었을 때 서행 크리프로 교착 탈출.
+   5. 차량 — 바퀴 4개 개별 내구도(총에 맞으면 펑크 → 최고 속도 감소,
+      앞바퀴 펑크 시 조향 끌림, 연기·불꽃). 탄 히트박스를 차체 전체
+      OBB(rayCar)로 확장. 운전석(왼쪽) 문 E = 문 열고 운전자 끌어내기
+      (E 연타 힘겨루기, 게이지 자동 감쇠, 실패 시 밀려나고 10~15초 잠금),
+      동승석(오른쪽) 문 E = 동승. AI 차량도 운전자 있는 차로 취급.
+   6. 버스 — 정류장 5곳에 쉼터(벤치·지붕·유리) 설치, 102번 버스가
+      6구간 순환 노선 운행. 승객들이 정류장에 모여 대기하고 문이 열리면
+      타고, 2정류장 뒤에 내린다. 플레이어도 동승/운전 가능.
+   7. 수류탄 — 길게 눌러 핀을 뽑고(0.26s) 강도 충전(1.15s), 떼면 투척.
+      핀 뽑기 자세·어깨 넘어 충전 자세·링 게이지, 융시(핀 뽑은 시점부터
+      타오름 — 오래 들고 있으면 손에서 폭발). 폭발은 섬광·충격파 링·
+      화구·3D 파편·토사·그을음·연기 기둥. 다이너마이트는 대형 폭발.
+   8. 문 — E 상호작용 사거리 74px로 확대, 슬라이드 자동문도 E로 고정
+      개폐 가능, 문 앞 46px에 서 있으면 자동으로 열어 둠.
+   9. 체력·스태미나 바 — 즉시 반응 게이지 + 잔상(고스트) 게이지 +
+      수치 표기 + 저체력 펄스·탈진 시각화.
+  10. 무기상점 오픈 — 갈색머리·선글라스·방탄복 주인장이 계산대 뒤에서
+      매장을 지킨다. 기관총·저격총·헤비 머신건·활·장검·카람빗·
+      다이너마이트·방탄복·탄약 진열. 총 구경은 괜찮지만 겨누는 순간
+      즉시 교전해 난사한다.
+  11. 경찰 끌어내기 — 수배 중 차량 정차 시 경찰이 운전석 문으로 접근해
+      1.6초에 걸쳐 플레이어를 강제로 끌어낸다(링 게이지 표시).
+  12. 강화 경찰 방탄복 — 티어2 경찰 중장비 오버레이 + 탄 피해 35% 감소.
+  13. 트렁크 — 차량 후면 E로 개폐, 무기·음식·시체 수납. 시체는 끌고
+      다니다가 넣을 수 있고, 열린 트렁크의 시체를 시민이 보면 경악·신고.
+      제압한 사람도 트렁크에 넣을 수 있다(사망 처리).
+  14. 실내 페이드 인 — 문에 가까워지면 실내가 서서히 드러나고 지붕과
+      크로스페이드된다. 실내 소품·벽·창문 모두 페이드 적용.
+  15. 인벤토리 — 하단 중앙 마인크래프트식 소형 핫바(무기 아이콘 캔버스
+      렌더) + T로 전체 인벤토리 패널(장착·선택·방탄복·자금 표시).
+      Q로 무기 순환.
+  16. CCTV — 건물 벽시 카메라 + 교차로 기둥 카메라(총 19기)가 스윙하며
+      감시. 범죄가 시야에 들어오면 목격자 없이도 빠른 자동 신고가
+      접수되고, 수배 중 카메라에 잡히면 현장 좌표가 실시간 갱신된다.
+      미니맵에 청색 점 표시.
+  17. F 제압 — 상대에게 붙어 F: 붙잡아 링 게이지(테두리 링 = 진행률,
+      다른 게이지도 동일 스타일) 연타로 채우고 저항 감쇠와 싸운다.
+      제압 중 신고 불가(소리로 도움 청함), 성공 시 쓰러뜨려 끌고 다니거나
+      때릴 수 있고(이동 감속), 실패 시 빠져나와 싸우거나 도망·신고.
+      경찰 제압 가능(훨씬 강함). 은행 강도·충전·끌어내기도 링 게이지로
+      통일.
+  + 디버그/테스트 API: window.__sandbox (cars/aimAt/equip/give/calm/
+    spawnRiot/wanted/heat/v30 등 — 콘솔에서 검증용)
+  =============================================================
+-->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>도시 샌드박스</title>
+<style>
+:root{color-scheme:light}html,body{margin:0;height:100%;background:#e8e6e0;overflow:hidden;color:#141414;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Noto Sans KR",monospace;user-select:none;-webkit-user-select:none}canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:none;outline:none;touch-action:none}#stats{position:fixed;left:20px;top:16px;pointer-events:none;text-shadow:0 1px 0 rgba(255,255,255,.5)}#stats .row{display:flex;align-items:center;gap:8px;margin-bottom:5px}#stats .lbl{font-size:10px;letter-spacing:2px;width:62px;opacity:.75}.bar{width:200px;height:13px;background:rgba(255,255,255,.66);border:1px solid rgba(0,0,0,.45);border-radius:3px;overflow:hidden;position:relative;box-shadow:0 1px 2px rgba(0,0,0,.18)}.bar i{display:block;height:100%;width:100%;position:absolute;left:0;top:0}#stGhost{background:rgba(150,200,240,.55)}#hpGhost{background:rgba(255,150,120,.6)}#stBar i{background:linear-gradient(180deg,#4a80be,#33639e)}#hpBar i{background:linear-gradient(180deg,#cf4a3e,#a92c24)}#stats .lbl{transition:none}#hpBar.low i{animation:lowhp .7s infinite}#hpBar.low{box-shadow:0 0 0 1px rgba(230,60,40,.7),0 0 9px rgba(230,60,40,.55)}#stBar.exh i{filter:saturate(.35) brightness(.75)}@keyframes lowhp{50%{filter:brightness(1.5)}}#moneyLine{margin-top:6px;font-size:17px;font-weight:700;letter-spacing:1px}#clock{font-size:11px;letter-spacing:2px;opacity:.75;margin-top:3px}#stars{position:fixed;right:236px;top:20px;font-size:20px;letter-spacing:4px;color:#141414;opacity:.92;pointer-events:none;text-shadow:0 1px 0 rgba(255,255,255,.6)}#hideHint{position:fixed;right:236px;top:47px;font-size:10px;letter-spacing:1px;color:#2a5a3a;opacity:0;pointer-events:none;transition:opacity .5s}#minimap{position:fixed;right:20px;top:14px;border:1.5px solid #141414;background:#f2f0ea;border-radius:3px}#slots{display:none!important}
+#hotbar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:4px;align-items:flex-end;pointer-events:auto;z-index:24}
+.hslot{width:42px;height:42px;border:1.5px solid rgba(20,20,20,.5);background:rgba(255,255,255,.85);border-radius:5px;position:relative;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(0,0,0,.2);backdrop-filter:blur(2px);cursor:pointer}
+.hslot.sel{border-color:#b8362e;box-shadow:0 0 0 1.5px #b8362e,0 1px 4px rgba(0,0,0,.3);background:rgba(255,240,236,.92)}
+.hslot.fslot{border-color:rgba(42,122,58,.6)}
+.hslot.fslot.sel{border-color:#22532e;box-shadow:0 0 0 1.5px #22532e}
+.hslot.empty{opacity:.32;border-style:dashed}
+.hslot .hk{position:absolute;left:2px;top:1px;font-size:8px;opacity:.55;font-weight:700}
+.hslot .ha{position:absolute;right:2px;bottom:1px;font-size:8.5px;font-weight:700;opacity:.85}
+.hslot .hn{position:absolute;left:2px;right:2px;bottom:1px;font-size:7px;text-align:center;overflow:hidden;white-space:nowrap;opacity:.8}
+.hslot canvas{pointer-events:none}
+#invFull{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(12,12,16,.45);z-index:44}
+#invFull.on{display:flex}
+#invPanel{width:440px;max-height:80vh;overflow:auto;background:#faf8f3;border:2px solid #141414;border-radius:6px;padding:16px 18px;box-shadow:0 14px 40px rgba(0,0,0,.35)}
+#invTitle{font-size:15px;font-weight:700;letter-spacing:3px}
+.invGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px;margin:8px 0 4px}
+.icell{border:1px solid rgba(20,20,20,.3);background:#fff;border-radius:4px;padding:6px 4px 4px;text-align:center;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px}
+.icell:hover{background:rgba(0,0,0,.05)}
+.icell.sel{border-color:#b8362e;box-shadow:0 0 0 1.5px #b8362e}
+.icell .in{font-size:10px;font-weight:700}
+.icell .ia{font-size:8.5px;opacity:.6}
+.invSec{font-size:10px;letter-spacing:2px;opacity:.6;margin-top:10px}
+#invInfo{font-size:11px;margin-top:12px;letter-spacing:.5px}
+#invHint{font-size:10px;opacity:.5;text-align:center;margin-top:8px;letter-spacing:2px}#slots .row{display:flex;gap:4px}#slots .rowTitle{font-size:8.5px;letter-spacing:2px;opacity:.5;margin:1px 2px 0 0;text-align:right}.slot{min-width:64px;padding:5px 8px 4px;border:1px solid rgba(20,20,20,.22);background:rgba(255,255,255,.82);border-radius:4px;text-align:center;backdrop-filter:blur(2px)}.slot .k{font-size:8px;letter-spacing:1.5px;opacity:.5}.slot .n{font-size:10.5px;font-weight:700;margin-top:1px;letter-spacing:.3px}.slot .a{font-size:9px;opacity:.65;margin-top:1px}.slot.sel{background:#141414;border-color:#141414;color:#fff}.slot.sel .k{opacity:.65}.slot.sel .a{opacity:.8}.slot.empty{opacity:.28;border-style:dashed;background:transparent}.slot.food{border-color:rgba(42,122,58,.55)}.slot.food.sel{background:#22532e;border-color:#22532e}.slot.food.unpaid .k{color:#e8a13a;opacity:1}.slot.food.unpaid::after{content:""}#cartChip{position:fixed;left:20px;bottom:38px;display:none;padding:4px 10px;font-size:10px;letter-spacing:1px;color:#8a4a10;background:rgba(255,214,140,.92);border:1px solid rgba(138,74,16,.4);border-radius:10px;pointer-events:none}#cartChip.on{display:block}#prompt{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);padding:7px 16px;font-size:12px;letter-spacing:1.5px;background:rgba(255,255,255,.92);border:1.5px solid #141414;border-radius:4px;opacity:0;transition:opacity .15s;pointer-events:none;white-space:nowrap}#prompt.on{opacity:1}#prompt b{background:#141414;color:#fff;padding:1px 7px;border-radius:3px;margin-right:8px}#robWrap{position:fixed;left:50%;bottom:112px;transform:translateX(-50%);display:none;text-align:center;pointer-events:none}#robWrap.on{display:block}#robLbl{font-size:11px;letter-spacing:3px;margin-bottom:6px;color:#b8362e;font-weight:700}#toast{position:fixed;left:50%;top:22px;transform:translateX(-50%);padding:6px 14px;font-size:12px;letter-spacing:2px;background:rgba(255,255,255,.92);color:#111;border:1px solid rgba(0,0,0,.15);border-radius:4px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:60}#toast.on{opacity:1}#chatlog{position:fixed;left:50%;bottom:148px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:3px;pointer-events:none;z-index:22;max-width:min(560px,86vw)}#chatlog .cl{padding:3px 11px;font-size:11.5px;letter-spacing:.4px;background:rgba(16,18,22,.8);border-radius:11px;color:#f2f2ee;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}#chatlog .cl b{font-weight:700;margin-right:7px;color:#ffd76a}#helpHint{position:fixed;left:20px;bottom:16px;font-size:10px;letter-spacing:1px;color:#333;opacity:.55;pointer-events:none}#helpHint b{color:#000;background:rgba(0,0,0,.08);padding:0 4px;border-radius:3px}#help{position:fixed;left:20px;bottom:16px;font-size:11px;line-height:1.8;opacity:.72;color:#333;pointer-events:none;display:none;background:rgba(255,255,255,.8);padding:8px 12px;border-radius:5px;border:1px solid rgba(0,0,0,.14)}#help b{color:#000;font-weight:600}#keypad{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(10,10,12,.42);z-index:45}#keypad.on{display:flex}#kpPanel{width:252px;background:#1b1e24;border:2px solid #0c0e12;border-radius:8px;padding:15px 17px 13px;color:#dfe3ea;text-align:center;box-shadow:0 14px 40px rgba(0,0,0,.45)}#kpTitle{font-size:12px;letter-spacing:3px;opacity:.85}#kpDisp{margin:11px 0;font-size:22px;letter-spacing:9px;background:#0c0e12;border-radius:4px;padding:7px 0;min-height:32px;color:#7fe08a;font-weight:700}#kpDisp.err{animation:kpshake .32s;color:#e86868}@keyframes kpshake{25%{transform:translateX(-6px)}50%{transform:translateX(6px)}75%{transform:translateX(-3px)}}#kpGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}#kpGrid button{padding:9px 0;font-size:14px;font-weight:700;background:#2a2f3a;color:#dfe3ea;border:1px solid #14161c;border-radius:4px;cursor:pointer;font-family:inherit}#kpGrid button:hover{background:#39404e}#kpHint{margin-top:10px;font-size:10px;opacity:.5;letter-spacing:1px}#shop{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(20,20,20,.28);z-index:30}#shop.on{display:flex}#shopPanel{width:410px;max-height:78vh;overflow:auto;background:#faf8f3;border:2px solid #141414;border-radius:6px;padding:16px 18px;box-shadow:0 14px 40px rgba(0,0,0,.3)}#shopTitle{font-size:16px;font-weight:700;letter-spacing:3px}#shopMoney{font-size:12px;opacity:.7;margin:4px 0 10px;letter-spacing:1px}.sitem{display:flex;align-items:center;justify-content:space-between;padding:9px 10px;border:1px solid rgba(0,0,0,.22);border-radius:4px;margin-bottom:7px;cursor:pointer;background:#fff}.sitem:hover{background:rgba(0,0,0,.055)}.sitem .nm{font-size:12.5px;font-weight:700}.sitem .ds{font-size:10px;opacity:.6;margin-top:2px}.sitem .pr{font-size:12.5px;font-weight:700;white-space:nowrap;margin-left:10px}.sitem.owned{opacity:.45;pointer-events:none}#shopClose{text-align:center;font-size:11px;letter-spacing:2px;opacity:.6;margin-top:10px;cursor:pointer}#death{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;background:rgba(10,10,12,.88);color:#eee;z-index:40}#death.on{display:flex !important}#death h1{font-size:24px;letter-spacing:8px;margin:0}#death p{font-size:12px;opacity:.6;letter-spacing:2px}#jail{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;background:rgba(12,18,34,.9);color:#dfe6f2;z-index:40}#jail.on{display:flex !important}#jail h1{font-size:24px;letter-spacing:8px;margin:0;color:#8fb2e8}#jail p{font-size:12px;opacity:.65;letter-spacing:2px}
+</style>
+<style>
+/* [v18] 모바일 조작 UI — 조이스틱 + 버튼 */
+html,body{touch-action:none;overscroll-behavior:none}
+#modeBtn{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:70;padding:6px 16px;font-size:11px;letter-spacing:1.5px;font-family:inherit;font-weight:700;background:rgba(255,255,255,.92);border:1.5px solid #141414;border-radius:4px;cursor:pointer;display:none;touch-action:manipulation}#modeBtn.on{display:block}
+#joyBase{position:fixed;width:124px;height:124px;margin:-62px 0 0 -62px;border-radius:50%;background:rgba(20,20,20,.12);border:2px solid rgba(20,20,20,.32);display:none;z-index:48;pointer-events:none;opacity:.8}
+body.touch #joyBase{display:block}
+#joyBase.idle{opacity:.26}
+#joyKnob{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:rgba(20,20,20,.42);border:2px solid rgba(255,255,255,.55);box-sizing:border-box}
+#mBtns{position:fixed;right:16px;bottom:16px;display:none;flex-direction:column;align-items:flex-end;gap:10px;z-index:49}
+body.touch #mBtns{display:flex}
+body.touch #slots{bottom:198px}
+.mBtn{width:64px;height:64px;border-radius:50%;background:rgba(255,255,255,.8);border:2px solid rgba(20,20,20,.5);box-sizing:border-box;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;color:#141414;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}
+.mBtn:active{transform:scale(.92);background:rgba(20,20,20,.85);color:#fff}
+.mBtn.fire{width:84px;height:84px;background:rgba(184,54,46,.88);border-color:rgba(60,10,8,.65);color:#fff;font-size:14px;letter-spacing:2px}
+.mBtn.fire:active{background:rgba(120,20,16,.95)}
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0"></canvas>
+<button id="modeBtn">모바일 모드</button>
+
+<div id="stats">
+  <div class="row"><span class="lbl" id="hpLbl">체력</span><div class="bar" id="hpWrap"><i id="hpGhost"></i><i id="hpBar"></i></div></div>
+  <div class="row"><span class="lbl" id="stLbl">스태미너</span><div class="bar" id="stWrap"><i id="stGhost"></i><i id="stBar"></i></div></div>
+  <div id="moneyLine">₩ <span id="money">0</span></div>
+  <div id="clock">08:00 · 아침</div>
+  <div id="cartChip"></div>
+</div>
+<div id="stars"></div>
+<div id="hideHint"></div>
+<canvas id="minimap" width="200" height="158"></canvas>
+<div id="slots"></div>
+<div id="hotbar"></div>
+<div id="invFull"><div id="invPanel">
+  <div id="invTitle">인벤토리</div>
+  <div class="invSec">무기 — 클릭해 장착 · Q로 순환 · 1~8 빠른 선택</div>
+  <div id="invWeap" class="invGrid"></div>
+  <div class="invSec">음식 — 클릭해 손에 들기 (E로 먹기 · 좌클릭 던지기)</div>
+  <div id="invFood" class="invGrid"></div>
+  <div id="invInfo"></div>
+  <div id="invHint">T / ESC — 닫기</div>
+</div></div>
+<div id="prompt"></div>
+<div id="robWrap"><div id="robLbl">금고 해킹 중 — 가만히 있으세요</div><div class="bar" style="width:220px"><i id="robBar" style="background:#b8362e"></i></div></div>
+<div id="toast"></div>
+<div id="chatlog"></div>
+<div id="helpHint"><b>H</b> 조작 도움말</div>
+<div id="help">
+  <b>WASD</b> 이동 · <b>Shift</b> 달리기 · <b>우클릭/Z</b> 가드(주먹) · <b>좌클릭/Space</b> 공격 · 총을 뽑고 상대를 바라보면 조준 상태<br>
+  <b>1~8</b> 무기 · <b>Q</b> 무기 순환 · <b>T</b> 인벤토리 · <b>6~9</b> 음식(무기 슬롯이 비었을 때) · <b>R</b> 재장전 · <b>E</b> 상호작용/문 열기/탑승/트렁크 · <b>F</b> 제압(연타)/경적 · <b>M</b> 소리<br>
+  수류탄: <b>꾹 눌러 핀을 뽑고 강도 조절 — 떼면 투척</b> · 상대에게 붙어 <b>F 연타</b> 제압 → 끌고 다니기/트렁크 수납<br>
+  음식을 들고 있을 때: <b>좌클릭</b> 던지기 · <b>E</b> 먹기 — 편의점·마트에서 진열품을 집어 <b>계산대에서 E</b>로 결제<br>
+  총 소지 자체는 문제 없다 — 총을 든 채 시민이나 경찰을 바라보면(상대가 나를 볼 때) 겨눈 것으로 판정된다. 붙잡히면 <b>이동키 연타</b>로 저항<br>
+  체포되면 경찰서에서 석방 · 쓰러지면 병원에서 부활 — 병원 안에서 <b>E</b> 치료 · 노점에서 <b>E</b> 떡볶이 · 맨홀에서 <b>E</b> 하수도<br>
+  휠 / <b>+ -</b> 확대·축소 · <b>0</b> 배율 초기화 · <b>H</b> 도움말 닫기
+</div>
+<div id="keypad"><div id="kpPanel">
+  <div id="kpTitle">금고 — 비밀번호 입력</div>
+  <div id="kpDisp">&nbsp;</div>
+  <div id="kpGrid"></div>
+  <div id="kpHint">ESC — 닫기 · 아직 비밀번호를 알 수 없다</div>
+</div></div>
+<div id="shop"><div id="shopPanel">
+  <div id="shopTitle"></div><div id="shopMoney"></div><div id="shopItems"></div>
+  <div id="shopClose">닫기 (E / ESC)</div>
+</div></div>
+<div id="death"><h1>쓰러졌다</h1><p>구급차가 병원으로 이송 중... — 치료비 ₩10,000</p></div>
+<div id="jail"><h1>체포됐다</h1><p>경찰서 연행 중... — 벌금을 물고 곧 석방됩니다</p></div>
+
+<div id="joyBase"><div id="joyKnob"></div></div>
+<div id="mBtns">
+  <div id="mBtnE" class="mBtn">E</div>
+  <div id="mBtnFire" class="mBtn fire">발사</div>
+</div>
+
+<script>(() => {
