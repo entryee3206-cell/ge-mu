@@ -139,7 +139,7 @@ body.touch #slots{bottom:198px}
 <div id="helpHint"><b>H</b> 조작 도움말</div>
 <div id="help">
   <b>WASD</b> 이동 · <b>Shift</b> 달리기 · <b>우클릭/Z</b> 가드(주먹) · <b>좌클릭/Space</b> 공격 · 총을 뽑고 상대를 바라보면 조준 상태<br>
-  <b>1~5</b> 무기 · <b>Q</b> 무기 순환 · <b>T</b> 인벤토리 · <b>6~9</b> 음식 선택 · <b>R</b> 재장전 · <b>E</b> 상호작용/문 열기/탑승/트렁크 · <b>F</b> 제압(연타)/경적 · <b>M</b> 소리<br>
+  <b>1~8</b> 무기 · <b>Q</b> 무기 순환 · <b>T</b> 인벤토리 · <b>6~9</b> 음식(무기 슬롯이 비었을 때) · <b>R</b> 재장전 · <b>E</b> 상호작용/문 열기/탑승/트렁크 · <b>F</b> 제압(연타)/경적 · <b>M</b> 소리<br>
   수류탄: <b>꾹 눌러 핀을 뽑고 강도 조절 — 떼면 투척</b> · 상대에게 붙어 <b>F 연타</b> 제압 → 끌고 다니기/트렁크 수납<br>
   음식을 들고 있을 때: <b>좌클릭</b> 던지기 · <b>E</b> 먹기 — 편의점·마트에서 진열품을 집어 <b>계산대에서 E</b>로 결제<br>
   총 소지 자체는 문제 없다 — 총을 든 채 시민이나 경찰을 바라보면(상대가 나를 볼 때) 겨눈 것으로 판정된다. 붙잡히면 <b>이동키 연타</b>로 저항<br>
@@ -3573,7 +3573,7 @@ body.touch #slots{bottom:198px}
     // [v27b] 상체 자세 — 부상자는 절뚝거림 위상으로 몸이 크게 기울고, 중상은 허리가 굽은 채 전방으로 무게가 쏠린다
     // [v29] 상체 — 부상 다리가 딛는 위상에서 크게 기울고 아래로 가라앉는다(비대칭 절뚝임)
     const limpPh = (e.limpP || 0) * (2 === il ? 1.35 : 1);
-    B.save(), B.translate(e.x + W + b * a + g * A, e.y + I + m * a + p * A + (il ? Math.abs(Math.sin(limpPh)) * (2 === il ? 1.5 : .8) : 0)), B.rotate(e.tAng + k + (il ? Math.sin(limpPh - .6) * .2 + .06 * il : 0)), B.scale(a * w * (il ? 1 - .04 * il : 1), a * w), il && B.translate(1.6 * il, 0);
+    B.save(), B.translate(e.x + W + b * a + g * A, e.y + I + m * a + p * A + (il ? Math.abs(Math.sin(limpPh)) * (2 === il ? 1.5 : .8) + (2 === il ? Math.sin(tl * 5.2) * .7 : 0) : 0)), B.rotate(e.tAng + k + (il ? Math.sin(limpPh - .6) * (2 === il ? .3 : .2) + .06 * il : 0)), B.scale(a * w * (il ? 1 - .04 * il : 1), a * w), il && B.translate(1.6 * il, 0);
     const H = 1 - .04 * h;
     B.save(), B.scale(H, H * (1 + .008 * Math.sin(2.1 * tl) * (1 - .6 * h))), x.bag && (B.fillStyle = x.bagCol || "#58684c", f(B, -11.4 - C, -7.4, 6.8, 14.8, 2.4), B.fill(), B.fillStyle = x.bagEdge || "#434f38", f(B, -11.4 - C, -7.4, 1.8, 14.8, .9), B.fill()), B.fillStyle = x.uni, f(B, -5.1 - C, -10.3, 10.2, 20.6, 5.1), B.fill(), B.save(), f(B, -5.1 - C, -10.3, 10.2, 20.6, 5.1), B.clip(), B.fillStyle = "rgba(0,0,0,0.16)", B.fillRect(-8, -11, 3, 22), x.trim && (B.fillStyle = x.trim, B.fillRect(-6, -10.3, 13, 2), B.fillRect(-6, 8.3, 13, 2)), B.restore(), x.jk && (B.fillStyle = x.jk, f(B, -6.1 - C, -11.3, 12.2, 22.6, 5.8), B.fill(), B.save(), f(B, -6.1 - C, -11.3, 12.2, 22.6, 5.8), B.clip(), B.fillStyle = "rgba(0,0,0,0.2)", B.fillRect(-9, -12, 3.2, 24), B.restore(), B.fillStyle = x.uni, f(B, .7, -5.2, 4.6, 10.4, 2), B.fill(), B.fillStyle = Je(x.jk, .75), B.fillRect(-.4, -5.2, 1.3, 10.4), B.fillRect(5.1, -5.2, 1.3, 10.4)), x.apron && (B.fillStyle = "#cdb894", f(B, .9, -7.4, 4, 14.8, 1.8), B.fill(), B.fillStyle = "rgba(0,0,0,0.12)", B.fillRect(.9, -7.4, 4, 1.6)), x.sbag && (B.strokeStyle = Je(x.sbagCol, .8), B.lineWidth = 1.6, B.beginPath(), B.moveTo(-4.4, -8.6), B.lineTo(2.6, 7.4), B.stroke(), B.fillStyle = x.sbagCol, f(B, 1.6, 6.4, 7.2, 9.8, 2.2), B.fill(), B.fillStyle = "rgba(0,0,0,0.18)", f(B, 1.6, 6.4, 7.2, 2.4, 1.4), B.fill()), il && (() => {
         // [v27b] 오혈 — 옷에 묻은 피 자국. 경상 1개, 중상은 큰 자국+흘러내림 줄무늬. NPC별 고정 시드로 위치 유지
@@ -3673,7 +3673,9 @@ body.touch #slots{bottom:198px}
         $ = [.55 * q[0] + Ze(12.5, 4.6, t)[0], .55 * q[1] + Ze(12.5, 4.6, t)[1]], _ = [.55 * q[0] + Ze(12.5, -4.6, t)[0], .55 * q[1] + Ze(12.5, -4.6, t)[1]]
       }
       // [v27b] 부상 팔 — 맨손이고 서 있으면 한 손을 배(상처)에 대고 다른 팔은 힘 빠지게 늘어뜨린다
-      il && !L && !E && e.punchT < 0 && (_ = [2.1 + Math.sin((e.limpP || 0) * .7) * .7, -2 + Math.cos((e.limpP || 0) * .5) * .5], $ = [$[0] * .78, $[1] * .78 + 2.2])
+      // [v30.2] 중상(il=2)은 한쪽 팔이 몸 앞 반대편 허리를 누르는 '상처 부여잡기' 자세,
+      // 경상(il=1)은 기존의 무릎 쪽 팔 흔들림 유지
+      il && !L && !E && e.punchT < 0 && (2 === il ? (_ = [4.2 + Math.sin((e.limpP || 0) * .7) * .5, 3.1], $ = [$[0] * .72, $[1] * .72 + 2.6]) : (_ = [2.1 + Math.sin((e.limpP || 0) * .7) * .7, -2 + Math.cos((e.limpP || 0) * .5) * .5], $ = [$[0] * .78, $[1] * .78 + 2.2]))
     }
     const X = -.5 - .6 * C;
     B._skin = x.skin, B.fillStyle = x.uni;
@@ -3805,18 +3807,19 @@ body.touch #slots{bottom:198px}
   // 0.55초 연출 후 시체로 전환된다. 다운(downT) 진입/기상에도 같은 모션을 쓴다.
   const fallers = [];
   function spawnFaller(t) {
-    fallers.length < 12 && fallers.push({
+    // [v30.2] 쓰러짐 연출 제거(사용자 요청) — 함수를 '즉시 시체 생성'으로 대체한다.
+    // 기존엔 0.55초 붕괴 연출 뒤 faller 틱이 시체를 만들었는데, 연출을 빼면서
+    // 시체 생성 경로도 같이 사라지는 문제를 여기서 원복 해결한다.
+    void 0 === t.seed && (t.seed = Math.random());
+    w.push({
       x: t.x,
       y: t.y,
-      vx: (t.vx || 0) * .75,
-      vy: (t.vy || 0) * .75,
-      ang: t.ang,
+      ang: t.ang + (t.seed - .5) * .5,
       pal: t.pal,
       cs: t.cs || .68,
+      t: 0,
+      seed: t.seed,
       cop: "cop" === t.kind,
-      seed: void 0 !== t.seed ? t.seed : Math.random(),
-      k: 0,
-      thud: !1,
       pose: a(0, 3)
     })
   }
@@ -4838,6 +4841,7 @@ body.touch #slots{bottom:198px}
       y = l(1 - Math.hypot(o.x - Ua.x, o.y - Ua.y) / 1400, .1, 1);
     if (L.hurt(h, .9 * y), "civ" === o.kind) "player" === r || "punch" === r ? (o.hp > 0 && (o.brave && !To() && Math.random() < .8 ? Va(o) : Jl(o, Ua.x, Ua.y, "punch" === r ? "punch" : "hurt", !0)), vo(o.hp <= 0 ? .9 : .22, o.x, o.y), witnessAtrocity(o.x, o.y, "punch" === r ? .25 : o.hp <= 0 ? 1.3 : .6, "punch" !== r)) : o.hp > 0 && ("cop" === r ? Math.random() < .7 && Jl(o, o.x - 90 * Math.cos(i), o.y - 90 * Math.sin(i), "hurt") : "car" === r && Math.random() < .6 && Jl(o, o.x - 90 * Math.cos(i), o.y - 90 * Math.sin(i), "hurt")), o.hp <= 0 && function(t) {
       // [v29] 즉사 시체 대신 쓰러짐 모션(0.55s) — 부축 중이던 환자는 내려놓는다
+      // [v30.2] 쓰러짐 전용 모션 제거(사용자 요청) — 사망 즉시 시체 생성
       t.dead = !0, Zl(t), spawnFaller(t);
       for (const q4 of R) q4.carriedBy === t && (q4.carriedBy = null, q4.downT = Math.max(q4.downT, 1.5), q4.helpCd = e(15, 30));
       // [v19] 시체 목격 공포도 시야·같은 공간으로 제한 — 건물 안 사람이 멋대로 도망가지 않게
@@ -4848,7 +4852,7 @@ body.touch #slots{bottom:198px}
       "player" !== r && "punch" !== r || (po = 6, f || (wo = 12)), "player" !== r && "punch" !== r || !o.grabbing || (o.grabbing = !1, o.grabWind = 0, o.staggerT = .9);
       for (const t of C) t === o || t.dead || "engage" === t.state || "arrest" === t.state || s(t.x, t.y, o.x, o.y) < 230400 && ga(t.x, t.y, o.x, o.y, !0) && (t.state = "respond", t.tx = Ua.x + e(-40, 40), t.ty = Ua.y + e(-40, 40), t.path = null, t.burstCool = Math.min(t.burstCool, .5));
       "player" === r && (vo(o.hp <= 0 ? 1.5 : .5, o.x, o.y), witnessAtrocity(o.x, o.y, o.hp <= 0 ? 1.5 : .8, !0)), o.hp <= 0 && function(t) {
-        // [v29] 즉사 시체 대신 쓰러짐 모션
+        // [v30.2] 쓰러짐 전용 모션 제거(사용자 요청) — 경찰 사망도 즉시 시체 생성
         t.dead = !0, spawnFaller(t);
         for (const e of C) e === t || e.dead || s(e.x, e.y, t.x, t.y) < 25e4 && (e.burstCool = Math.min(e.burstCool, .4), Math.random() < .5 && Ea(e, ["사살한다!", "지원 요청!", "도망 못 간다!"][a(0, 2)], "#f2f2ee", 700));
         Math.hypot(t.x - Ua.x, t.y - Ua.y) < 800 && L.scream(l((t.x - Ua.x) / 700, -1, 1), .8)
@@ -5458,9 +5462,10 @@ body.touch #slots{bottom:198px}
       ang = Math.atan2(Ua.y - st.y, Ua.x - st.x);
     B.save(), B.translate(st.x, st.y), B.rotate(ang);
     B.strokeStyle = st.pal.uni, B.lineWidth = 4.4, B.lineCap = "round";
-    const reach = 7 + 13 * ext;
-    B.beginPath(), B.moveTo(3, -7), B.lineTo(reach, -5 + tr), B.stroke();
-    B.beginPath(), B.moveTo(3, 7), B.lineTo(reach, 5 - tr), B.stroke();
+    // [v30.2] 팔이 과도하게 길게 뻗던 모션 수정 — 어깨→팔꿈치→손 2분절, 해부학적 길이로
+    const reach = 6 + 7 * ext, elb = 5 + 3 * ext;
+    B.beginPath(), B.moveTo(3, -7), B.lineTo(elb, -9 + tr), B.lineTo(reach, -5 + tr), B.stroke();
+    B.beginPath(), B.moveTo(3, 7), B.lineTo(elb, 9 - tr), B.lineTo(reach, 5 - tr), B.stroke();
     B.fillStyle = st.pal.skin, B.beginPath(), B.arc(reach + 1, -5 + tr, 2.4, 0, t), B.fill(), B.beginPath(), B.arc(reach + 1, 5 - tr, 2.4, 0, t), B.fill();
     if (ext > .4) {
       const bnc = Math.sin(9 * tl) * .8;
@@ -5769,18 +5774,25 @@ body.touch #slots{bottom:198px}
     if (!dg) return;
     if (Ua.dead || Ua.veh) { Ua.drag = null; return }
     if (dg.p) {
-      // 제압된 사람을 끌고 간다 — 무두질하듯 뒤로 끌림
+      // [v30.2] 제압된 사람 — 바닥 끌기 대신 어깨에 가로로 걸쳐 어깨박이로 운반한다.
+      // 위치는 어깨 지점, 몸 방향은 진행축과 수직 + 걸음에 맞춘 흔들림.
       const p = dg.p;
       if (p.dead) { Ua.drag = null; return }
       p.downT = Math.max(p.downT, .6);
-      const bx = Ua.x - Math.cos(Ua.ang) * 16, by = Ua.y - Math.sin(Ua.ang) * 16;
-      p.x += (bx - p.x) * i(14, dt), p.y += (by - p.y) * i(14, dt), p.vx = p.vy = 0, p.ang = Math.atan2(Ua.y - p.y, Ua.x - p.x) + Math.PI;
+      const bob = Math.sin(Ua.phase || 0) * .16,
+        sx = Ua.x + Math.cos(Ua.ang) * 1 + Math.cos(Ua.ang + Math.PI / 2) * (3 + bob * 4),
+        sy = Ua.y + Math.sin(Ua.ang) * 1 + Math.sin(Ua.ang + Math.PI / 2) * (3 + bob * 4);
+      p.x += (sx - p.x) * i(12, dt), p.y += (sy - p.y) * i(12, dt), p.vx = p.vy = 0;
+      const want = Ua.ang + Math.PI / 2 + bob;
+      p.ang += r(p.ang, want) * i(10, dt), p.fAng = p.tAng = p.ang;
     } else if (dg.c) {
       // 시체 운반 — w 배열의 시체가 따라온다
       const c = dg.c;
       if (!w.includes(c)) { Ua.drag = null; return }
       const bx = Ua.x - Math.cos(Ua.ang) * 15, by = Ua.y - Math.sin(Ua.ang) * 15;
-      c.x += (bx - c.x) * i(14, dt), c.y += (by - c.y) * i(14, dt), c.t = Math.min(c.t, 2), c.ang = Ua.ang + Math.PI / 2 + Math.sin(9 * tl) * .1;
+      c.x += (bx - c.x) * i(14, dt), c.y += (by - c.y) * i(14, dt), c.t = Math.min(c.t, 2);
+      // [v30.2] 시체 방향을 순간 고정 대신 부드럽게 따라오게 — 끌 때 이탈짓처럼 보이지 않게
+      c.ang += r(c.ang, Ua.ang + Math.PI / 2 + Math.sin(9 * tl) * .1) * i(8, dt);
     }
   }
   function bodyWitness30(dt) {
@@ -6044,7 +6056,9 @@ body.touch #slots{bottom:198px}
     Rl()
   }
   function payAnimTick30(dt) {
-    for (const st of R) st.payAnim && (st.payAnim.t += dt, st.payAnim.t > st.payAnim.dur + .6 && (st.payAnim = null));
+    // [v30.2] 직원이 도망가거나 멀어지면 돈 내놓는 모션을 즉시 끊는다 — 도주 중에도
+    // 팔을 플레이어 쪽으로 뻗은 채 뛰어가던 어색함 제거
+    for (const st of R) st.payAnim && (st.payAnim.t += dt, (st.payAnim.t > st.payAnim.dur + .6 || st.dead || "flee" === st.state || s(st.x, st.y, Ua.x, Ua.y) > 8100) && (st.payAnim = null));
     if (shopRobPend && shopRobPend.staff && shopRobPend.staff.dead) shopRobPend = null
   }
   function clearPayAnims30() {
@@ -6108,14 +6122,19 @@ body.touch #slots{bottom:198px}
     if (Ua.grab) {
       const g = Ua.grab, o = g.tgt;
       ringGauge30((Ua.x + o.x) / 2, (Ua.y + o.y) / 2 - 24, g.p, g.cop ? "#e04a3a" : "#3aa85a", 15, "F 연타");
-      // 팔로 목을 감싼 자세 + 발버둥
-      const wob = Math.sin(15 * tl) * 3;
+      // [v30.2] 제압 자세 리뉴얼 — 플레이어가 양팔로 상대 어깨를 붙잡고, 상대는 팔꿈치를
+      // 접어 밀쳐내려는 발버둥. 둘이 하나의 몸처럼 함께 흔들린다(기존 한쪽 팔 뻗기 교체).
+      const sw = Math.sin(13 * tl) * 2.2,
+        fx = Math.cos(Ua.ang), fy = Math.sin(Ua.ang),
+        px2 = -fy, py2 = fx,
+        ox = (Ua.x + o.x) / 2, oy = (Ua.y + o.y) / 2;
       B.save(), B.strokeStyle = Ua.pal.uni, B.lineWidth = 4.2, B.lineCap = "round";
-      B.beginPath(), B.moveTo(Ua.x + Math.cos(Ua.ang) * 4, Ua.y + Math.sin(Ua.ang) * 4), B.lineTo(o.x + Math.cos(Ua.ang) * 10, o.y + Math.sin(Ua.ang) * 10), B.stroke();
+      B.beginPath(), B.moveTo(Ua.x + px2 * 3.4, Ua.y + py2 * 3.4), B.lineTo(ox + px2 * 2 + fx * 2, oy + py2 * 2 + fy * 2), B.lineTo(o.x - fx * 2 + px2 * 2.6, o.y - fy * 2 + py2 * 2.6), B.stroke();
+      B.beginPath(), B.moveTo(Ua.x - px2 * 3.4, Ua.y - py2 * 3.4), B.lineTo(ox - px2 * 2 + fx * 2, oy - py2 * 2 + fy * 2), B.lineTo(o.x - fx * 2 - px2 * 2.6, o.y - fy * 2 - py2 * 2.6), B.stroke();
       B.restore();
       B.save(), B.strokeStyle = o.pal.uni, B.lineWidth = 3.6, B.lineCap = "round";
-      B.beginPath(), B.moveTo(o.x - 4, o.y - 5), B.lineTo(o.x - 12, o.y - 8 + wob), B.stroke();
-      B.beginPath(), B.moveTo(o.x - 4, o.y + 5), B.lineTo(o.x - 12, o.y + 8 - wob), B.stroke();
+      B.beginPath(), B.moveTo(o.x + px2 * 2, o.y + py2 * 2), B.lineTo(o.x + px2 * 5 - fx * 4 + sw * px2, o.y + py2 * 5 - fy * 4 + sw * py2), B.stroke();
+      B.beginPath(), B.moveTo(o.x - px2 * 2, o.y - py2 * 2), B.lineTo(o.x - px2 * 5 - fx * 4 - sw * px2, o.y - py2 * 5 - fy * 4 - sw * py2), B.stroke();
       B.restore()
     }
     // 경찰 끌어내기 게이지
@@ -6184,7 +6203,7 @@ body.touch #slots{bottom:198px}
       const id = Ua.inv[i2], wd = _a[id];
       let cnt = "";
       "gun" === wd.kind ? cnt = Ua.ammo[id].mag + "|" + Ua.ammo[id].res : "throw" === wd.kind && (cnt = "x" + Ua.ammo[id].res);
-      const k30 = i2 < 5 ? i2 + 1 : "";
+      const k30 = i2 < 8 ? i2 + 1 : "";
       html += '<div class="hslot' + (i2 === Ua.slot ? " sel" : "") + '" data-i="' + i2 + '">' + (k30 ? '<span class="hk">' + k30 + "</span>" : '<span class="hk">·</span>') + '<canvas width="30" height="30"></canvas>' + (cnt ? '<span class="ha">' + cnt.split("|").join("+") + "</span>" : "") + "</div>"
     }
     const foods = Ua.foods || [];
@@ -6413,7 +6432,9 @@ body.touch #slots{bottom:198px}
         // [v21] 가게 안에서 1번 — 가장 가까운 직원에게 돈을 내놓으라고 요구한다(강도)
         if (!(0 === e && shopRob())) {
           // [v30] 1~5 무기 · 6~9 음식 · Q로 전체 무기 순환(T에서도 클릭 장착)
-          e >= 0 && e < 5 && e < Ua.inv.length && Bl(e), e >= 5 && e <= 8 && function(t) {
+          // [v30.2] 1~8 = 무기 슬롯 우선 — 총기 판매점으로 무기가 늘어 6번 이후 무기(수류탄 등)를
+          // 숫자키로 못 고르던 문제 수정. 해당 번호의 무기 슬롯이 비어 있을 때만 6~9가 음식 선택.
+          e >= 0 && e < 8 && e < Ua.inv.length ? Bl(e) : e >= 5 && e <= 8 && function(t) {
             Ua.fslot = Ua.fslot === t ? -1 : t, Rl()
           }(e - 5)
         }
@@ -7947,6 +7968,11 @@ body.touch #slots{bottom:198px}
     }
     return null
   }
+  // [v30.2] 프레임당 '겨눗당하는 경찰 수' 집계 — 다수가 동시에 겨눗당하면 반응이 즉각화된다
+  let aimCnt30 = {
+    t: -1,
+    n: 0
+  };
   function zo(t, e, a, l) {
     const o = Math.cos(a),
       n = Math.sin(a);
@@ -8011,6 +8037,13 @@ body.touch #slots{bottom:198px}
     t._im = 2 === lv ? .42 : 1 === lv ? .62 : 1;
     if (lv > 0) {
       t.limpP = t._im < 1 ? (t.limpP || 0) + (Math.hypot(t.vx, t.vy) > 24 ? 8 : 2) * dt : 0;
+      // [v30.2] 부상 비틀거림 — 이동 중인 중상자는 주기적으로 옆으로 휘청인다
+      t.stumbleT = void 0 === t.stumbleT ? e(2, 5) : t.stumbleT - dt;
+      if (t.stumbleT <= 0 && Math.hypot(t.vx, t.vy) > 40) {
+        t.stumbleT = e(2.4, 6), t.limpP += 2.4;
+        const sd30 = Math.random() < .5 ? 1 : -1;
+        t.vx += Math.cos(t.ang + Math.PI / 2) * 46 * sd30, t.vy += Math.sin(t.ang + Math.PI / 2) * 46 * sd30
+      }
       t.bleedT = (void 0 === t.bleedT ? e(.4, .9) : t.bleedT) - dt;
       if (t.bleedT <= 0) {
         t.bleedT = 2 === lv ? e(.35, .6) : e(1.2, 2.2);
@@ -8144,22 +8177,38 @@ body.touch #slots{bottom:198px}
     } else ambSt.stage = "toStage", ambSt.sp = null, ambSt.safeT = 0, ambSt.waitT = 0, ambSt.forcedGo = !1, ambSt.patLoaded = !1
   }
 
+  // [v30.2] 도로 중심선과의 거리 — 구급차 대기·접근 지점이 도로 위에 잡히게 한다
+  function roadPull30(x, y) {
+    let r = 1e9;
+    for (const nx of N) r = Math.min(r, Math.abs(x - nx));
+    for (const ny of $) r = Math.min(r, Math.abs(y - ny));
+    return r
+  }
+
   function stagePoint(px, py) {
     const hx = Ct.x + Ct.w / 2,
       hy = Ct.y + Ct.h / 2,
       d = Math.hypot(hx - px, hy - py) || 1;
+    // [v30.2] 후보지 전부 평가해 가장 도로에 가까운 곳을 고른다 — 기존엔 첫 후보 즉시
+    // 반환이라 보도·건물 모서리에 대기 지점이 잡혀 벽을 비끼며 접근했다
+    let best = null;
     for (const dist of [560, 700, 430, 860]) {
       const cx = px + (hx - px) / d * dist,
         cy = py + (hy - py) / d * dist;
       if (buildingAt(cx, cy)) continue;
       const g = ye(cx, cy),
         c = de(g[0], g[1], 6);
-      if (c) return {
-        x: c[0] * Qt + 10,
-        y: c[1] * Qt + 10
-      }
+      if (!c) continue;
+      const wx = c[0] * Qt + 10,
+        wy = c[1] * Qt + 10,
+        rp = roadPull30(wx, wy);
+      (!best || rp < best.rp) && (best = {
+        x: wx,
+        y: wy,
+        rp: rp
+      })
     }
-    return {
+    return best || {
       x: px + 560,
       y: py + 560
     }
@@ -8225,7 +8274,9 @@ body.touch #slots{bottom:198px}
       const sl = vv.Wd / 2 + 20,
         sR = xa(vv.x, vv.y, sl * Math.sin(vv.ang), -sl * Math.cos(vv.ang)),
         sL = xa(vv.x, vv.y, -sl * Math.sin(vv.ang), sl * Math.cos(vv.ang));
-      da += (sR ? .35 : 0) - (sL ? .35 : 0);
+      // [v30.2] 측면 프로브 히스테리시스 — 원거리 접촉은 무시, 근접할수록 강하게 밀어낸다.
+      // 기존엔 접촉 여부만 보고 항상 ±0.35를 교대로 더해 벽에 몸을 비끼며 좌우로 떨었다.
+      da += (sR ? .4 * l(1 - sR.t / .6, 0, 1) : 0) - (sL ? .4 * l(1 - sL.t / .6, 0, 1) : 0);
       // [v29] 반복 끼임 편향 — 같은 골에서 계속 막혔으면 일부러 큰 각도로 우회 접근
       if ((vv._biasT || 0) > 0) {
         vv._biasT -= dt;
@@ -8240,7 +8291,9 @@ body.touch #slots{bottom:198px}
           b2 = xa(vv.x, vv.y, 190 * Math.cos(vv.ang + .85), 190 * Math.sin(vv.ang + .85));
         vv.ang += ((a2 ? 190 * a2.t : 190) > (b2 ? 190 * b2.t : 190) ? -1 : 1) * (fh.t * la < 60 ? 4 : 2.4) * dt
       }
-      vv.v += l(300 - vv.v, -320 * dt, vv.acc * dt);
+      // [v30.2] 전방 여유에 비례한 스로틀 — 가까이 있을 때 미리 감속해 벽 스치는 진동 감소
+      const th30 = fh ? l(fh.t, .3, 1) : 1;
+      vv.v += l(300 * th30 - vv.v, -320 * dt, vv.acc * dt);
       return vv._arrT = 0, !1
     }
     // 도착 완화 — 반경 안에 들어오면 감속 후 정지 판정(1.6초 유예). 미만 속도로
@@ -8259,12 +8312,12 @@ body.touch #slots{bottom:198px}
     const m = Gl(x, y, "medic");
     m.behavior = "medic";
     m.pal = {
-      uni: "#eef1ee",
-      pant: "#dfe4e8",
+      uni: "#e8801e",
+      pant: "#cf6f14",
       skin: ze[a(0, ze.length - 1)],
       hair: "#2b2b30",
       hat: "cap",
-      hatCol: "#d8362a",
+      hatCol: "#e8801e",
       shoe: "#e8e8ee"
     }, m.nm = "응급대원", m.maxHp = 100, m.hp = 100, m.speed = e(112, 126);
     return m.medWork = {
@@ -8428,6 +8481,8 @@ body.touch #slots{bottom:198px}
     }
     if (!medReq) return;
     const p = medReq.pat;
+    // [v30.2] 방어 — 디버그 API 등 외부 경로에서 환자 없이 신고가 들어와도 루프가 깨지지 않게
+    if (!p) return void abortMed(!0);
     if (p.dead) return void abortMed(!0);
     if (!amb) return;
     if (amb.wrecked || "player" === amb.driver) return void(ambSt && abortMed(!0));
@@ -9145,7 +9200,11 @@ body.touch #slots{bottom:198px}
     if (x) {
       let inB30 = !1;
       for (const nx30 of N) { if (Math.abs(t.x - nx30) < _) { for (const ny30 of $) if (Math.abs(t.y - ny30) < _) { inB30 = !0; break } if (inB30) break } }
-      (inB30 || (t.jamT || 0) > 7) && (x = !1)
+      // [v30.2] 신호 무시(7초 대기 후 서행)는 교차로 가까이에서만 허용 — 멀리서부터
+      // 신호를 무시하고 달려와 교차로에서 건너방 차량과 충돌하던 것을 막는다
+      (inB30 || ((t.jamT || 0) > 7 && d && d.ahead < 130)) && (x = !1);
+      // [v30.2] 박스 안에서는 건너방/맞은편 차량에 양보 — 신호 무지크 출입 충돌 방지
+      inB30 && c && (g = Math.min(g, 24))
     }
     const u = h || x || p < 34;
     if ((u || Math.abs(t.v) < 12) && (t.jamT = (t.jamT || 0) + e, t.jamT > 9 && g <= 0)) {
@@ -11072,7 +11131,10 @@ body.touch #slots{bottom:198px}
               c.aimLostT = o ? 0 : Math.min(3, (c.aimLostT || 0) + t), // [v19] 조준 반응: 근거리 경찰만 회피 동작을 하고, 나머지는 즉각 사격 대응 — 전원이 같이 흐느적거리는 현상 제거
               // [r9] 겨눔 대응 단축 — 겨눔당한 경찰은 0.05~0.18초 내 반응해 사격 개시(티어2는 0.05~0.1)
               // [v29] 근거리 겨눔 반응 0.05~0.18s→0.10~0.26s — 반응(경계 자세)이 눈에 보이게
-              freshAim && (h > 340 || Math.random() < .45 ? c.reactT = e(.06, .12) : (c.reactT = 2 === c.tier ? e(.1, .16) : e(.12, .26), c.strafeDir = Math.random() < .5 ? 1 : -1)), c.lastAimAt = o,
+              // [v30.2] 겨눗당한 경찰 수만큼 반응 시간 단축 — 플레이어가 여러 경찰을 겨눠도
+              // 한 명씩 순차적으로 늦게 반응하던 것을 즉시 일제 대응으로
+              tl !== aimCnt30.t && (aimCnt30.t = tl, aimCnt30.n = 0), o && aimCnt30.n++;
+              freshAim && (h > 340 || Math.random() < .45 ? c.reactT = e(.04, .09) : c.reactT = Math.max(.03, (2 === c.tier ? e(.08, .13) : e(.1, .2)) - Math.min(.07, .015 * (aimCnt30.n - 1)))), c.lastAimAt = o,
               // [v21] 플레이어가 실제로 발포 중이면 사격 대응 지연을 거의 남기지 않는다
               Ua.sinceShot < 2.4 && x && (c.reactT = Math.min(c.reactT, .1));
               // 무력 사용 사다리 — holdFire(사격 보류)는 '경고 자세'이며 다음 중 하나라도
@@ -11165,8 +11227,8 @@ body.touch #slots{bottom:198px}
               else if (c.burst > 0) {
                 c.burstCool -= t;
                 const a = Math.abs(r(c.ang, y));
-                if (c.burstCool <= 0 && h < 480 && a < .55 && canSee(c, Ua.x, Ua.y, {
-                  dist: 480,
+                if (c.burstCool <= 0 && h < 620 && a < .55 && canSee(c, Ua.x, Ua.y, {
+                  dist: 620,
                   thruDoor: !0
                 })) {
                   const t = l(h / 780, .05, .5),
@@ -11640,8 +11702,26 @@ body.touch #slots{bottom:198px}
           t && Yo(t, a - R.length)
         }
         Vo -= t;
+        const t0dt = t;
         for (let t = A.length - 1; t >= 0; t--) {
           const e = A[t];
+          // [v30.2] 파손 차량 정리 — 부근에 있어도 26초 후 소멸. 잔해가 차선을 영구 막아
+          // 뒤로 10대 이상 줄지어 멈추는 교착의 원인이었다. 소멸 시 그을음 자국을 남긴다.
+          // (cn()이 파손 시 ai를 null로 만들므로 kind/소유 기준으로 판단한다)
+          if (e.wrecked && "player" !== e.driver && !e.stolen) {
+            if ((e.wreckT = (e.wreckT || 0) + t0dt) > 26) {
+              v.push({
+                x: e.x,
+                y: e.y,
+                r: 16 + Math.random() * 6,
+                col: "rgba(40,38,36,.5)",
+                a: .55,
+                age: 0,
+                fade: 90
+              }), A.splice(t, 1)
+            }
+            continue
+          }
           e.ai && "player" !== e.driver && !e.stolen && !e.mission && s(e.x, e.y, Ua.x, Ua.y) > 529e4 && A.splice(t, 1)
         }
         let l = 0;
@@ -12348,7 +12428,7 @@ body.touch #slots{bottom:198px}
             B.save(), B.translate(t.x, t.y + e), B.rotate(.3), B.fillStyle = "#4a8a5a", B.fillRect(-7, -4, 14, 8), B.fillStyle = "#5aa86a", B.fillRect(-7, -4, 14, 4), B.fillStyle = "#2a5a38", B.fillRect(-1.5, -4, 3, 8), B.restore()
           }
           // [v27b] 머리 위 체력바 제거 — 부상은 몸(출혈·절뚝거림·오혈)으로만 표현한다
-          for (const t of R) !t.dead && !t.carriedBy && !t.inAmb && i(t) && ("cyclist" === t.behavior && t.downT <= 0 && Kn(t), void 0 !== t.fallK && t.fallK < .42 ? drawFall({ x: t.x, y: t.y, ang: t.ang, pal: t.pal, cs: t.cs, seed: t.seed || (t.seed = Math.random()), k: t.fallK / .42 * .55 }) : t.downT > 0 ? Fn(t) : t.riseK > 0 ? drawFall({ x: t.x, y: t.y, ang: t.ang, pal: t.pal, cs: t.cs, seed: t.seed || (t.seed = Math.random()), k: .55 * (1 - t.riseK / .38) }) : t.seat && t.seat.bed && t.sitting ? (void 0 === t.seed && (t.seed = Math.random()), sa(t.x, t.y, t.seat.h >= t.seat.w ? Math.PI / 2 : 0, t.pal, t.cs, t.seed, 1, 0, 0)) : ra(t), jn(t), t.flashT > 0 && va(t));
+          for (const t of R) !t.dead && !t.carriedBy && !t.inAmb && i(t) && ("cyclist" === t.behavior && t.downT <= 0 && Kn(t), t.downT > 0 ? Fn(t) : t.seat && t.seat.bed && t.sitting ? (void 0 === t.seed && (t.seed = Math.random()), sa(t.x, t.y, t.seat.h >= t.seat.w ? Math.PI / 2 : 0, t.pal, t.cs, t.seed, 1, 0, 0)) : ra(t), jn(t), t.flashT > 0 && va(t));
           for (const t of C) !t.dead && i(t) && ((t.downT > 0 || t.stunT > .2 ? Fn(t) : ra(t)), drawCopExtras30(t), t.downT <= 0 && "traffic" === t.role && "direct" === t.state && Vn(t), t.downT <= 0 && t.grabbing && Gn(t), t.flashT > 0 && va(t));
           // [v27] 들것에 부축된 환자 렌더 — 대원 뒤에 스트레처+환자가 그려진다
           for (const t of R) !t.dead && t.carriedBy && !t.inAmb && i(t) && drawStretcher(t);
