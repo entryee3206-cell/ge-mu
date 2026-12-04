@@ -2299,7 +2299,7 @@ body.touch #slots{bottom:198px}
   function throwFood() {
     const t = Ua.foods[Ua.fslot],
       e = t && FOODS[t.id];
-    if (!e || Ua.veh || Ua.taserT > 1.6) return;
+    if (!e || Ua.dead || Ua.veh || Ua.sitting || Ua.bookT > 0 || Ua.robT >= 0 || Ua.taserT > 1.6) return;
     Ua.cool = .45, Ua.foods.splice(Ua.fslot, 1), Ua.fslot = -1, Rl();
     const a = Hl(),
       l = Ua.x + Math.cos(a) * 16,
@@ -8544,7 +8544,7 @@ body.touch #slots{bottom:198px}
         const e = We();
         t.tx = e.x, t.ty = e.y, t.cuffT = 0, t.grabbing = !1, t.grabWind = 0, t.standoffT = 0, t.atrocity = 0, t.gunViol = 0
       } for (const t of A) "police" === t.kind && t.mission && (t.mission = null, t.sirenOn = !1);
-    Ua.robT >= 0 && jl(), Ja = Math.min(1, Ja + .4), Ua.bookT = 2.6, Ua.aiming = !1, Ua.guard = !1, Ua.dead = !1,
+    Ua.robT >= 0 && jl(), shopRobPend = null, shopRobCd = 0, Ua.prevStore = null, FD.length = 0, Ja = Math.min(1, Ja + .4), Ua.bookT = 2.6, Ua.aiming = !1, Ua.guard = !1, Ua.dead = !1,
     // [v15] 석방 직후 무장 상태로 경찰에게 발견되어 재체포되는 버그 방지: 주먹으로 전환 + 유예 시간
     Ua.slot = 0, Ua.nextSlot = -1, Ua.holT = -1, Ua.drawT = 1, Ua.fslot = -1, Ua.graceT = 6, Rl(), ml.classList.add("on"), Ml("체포됐다! 벌금 ₩" + c(t)), L.alarmStop()
   }
@@ -10028,13 +10028,14 @@ body.touch #slots{bottom:198px}
           spawnStationCops(),
           // [v15] 부활 직후 재체포 방지: 주먹 전환 + 유예 시간
           Ua.slot = 0, Ua.nextSlot = -1, Ua.holT = -1, Ua.drawT = 1, Ua.fslot = -1, Ua.graceT = 6;
+          shopRobPend = null, shopRobCd = 0, Ua.prevStore = null, FD.length = 0;
           for (const t of A) "police" === t.kind && t.mission && (t.mission = null, t.sirenOn = !1);
           Ua.veh && (Ua.veh.driver = null, Ua.veh = null, L.engineStop()), Ua.sitting = null, Ua.robT = -1, xl.classList.remove("on"), L.alarmStop(), Ua.x = Ct.x + Ct.w / 2 + e(-16, 16), Ua.y = Ct.y + Ct.h + 36, Ua.vx = Ua.vy = 0, Ua.reload = -1, Ua.punchT = Ua.swingT = -1, Ua.drawT = 1, Ua.holT = -1, Ua.guard = !1, Ua.taserT = 0, Ua.aiming = !1, ko = 0, wo = 0, po = 0, Io = 0, ul.classList.remove("on"), Za.x = Ua.x, Za.y = Ua.y, kl(), Rl()
         }());
         if (Ua.bookT > 0) return Ua.bookT -= t, Al(null), void(Ua.bookT <= 0 && function() {
           Ua.bookT = 0, ml.classList.remove("on");
           const t = At.doorRect;
-          Ua.x = t.x + t.w / 2 + e(-6, 6), Ua.y = At.y + At.h - At.T - 26, Ua.vx = Ua.vy = 0, Ua.hp = Math.max(Ua.hp, .5 * Ua.maxHp), Ua.st = 100, Ua.exhaust = !1, Ua.taserT = 0, Ua.aiming = !1, Ua.guard = !1, ko = 0, wo = 0, po = 0, Ao = 0, Wo = 0, Io = 0, Ua.graceT = 6, Ua.slot = 0, Ua.nextSlot = -1, Ua.holT = -1, Ua.drawT = 1, Ua.fslot = -1, Rl(), Ua.veh && (Ua.veh.driver = null, Ua.veh = null, L.engineStop()), Ua.sitting = null, Za.x = Ua.x, Za.y = Ua.y, Ml("석방됐다 — 경찰서 문을 열고 나가자"), L.door()
+          Ua.x = t.x + t.w / 2 + e(-6, 6), Ua.y = At.y + At.h - At.T - 26, Ua.vx = Ua.vy = 0, Ua.hp = Math.max(Ua.hp, .5 * Ua.maxHp), Ua.st = 100, Ua.exhaust = !1, Ua.taserT = 0, Ua.aiming = !1, Ua.guard = !1, ko = 0, wo = 0, po = 0, Ao = 0, Wo = 0, Io = 0, Ua.graceT = 6, Ua.slot = 0, Ua.nextSlot = -1, Ua.holT = -1, Ua.drawT = 1, Ua.fslot = -1, shopRobPend = null, shopRobCd = 0, Ua.prevStore = null, FD.length = 0, Rl(), Ua.veh && (Ua.veh.driver = null, Ua.veh = null, L.engineStop()), Ua.sitting = null, Za.x = Ua.x, Za.y = Ua.y, Ml("석방됐다 — 경찰서 문을 열고 나가자"), L.door()
         }());
         if (Xa.wx = Za.x + Za.kx + (Xa.x - H / 2) / _n, Xa.wy = Za.y + Za.ky + (Xa.y - z / 2) / _n, Ua.veh) {
           const e = Ua.veh;
@@ -11385,13 +11386,13 @@ body.touch #slots{bottom:198px}
           else {
             // [v18] 조이스틱 주행 — 위/아래로 가속·브레이크, 좌우로 아날로그 조향
             const t = l((Ya.KeyW || Ya.ArrowUp ? 1 : 0) - (Ya.KeyS || Ya.ArrowDown ? 1 : 0) + (MB.id >= 0 ? -MB.my : 0), -1, 1),
-              e = l((Ya.KeyD || Ya.ArrowRight ? 1 : 0) - (Ya.KeyA || Ya.ArrowLeft ? 1 : 0) + (MB.id >= 0 ? MB.mx : 0), -1, 1);
+              steerIn = l((Ya.KeyD || Ya.ArrowRight ? 1 : 0) - (Ya.KeyA || Ya.ArrowLeft ? 1 : 0) + (MB.id >= 0 ? MB.mx : 0), -1, 1);
             // [v30] 펑크 바퀴 — 최고 속도 감소(개당 22%) + 앞바퀴 펑크 방향 끌림
             const wf30 = 1 - Math.min(.66, .22 * (o.flatN || 0)),
               maxE30 = (o.disabled ? 30 : o.max * wf30);
             let pull30 = 0;
             for (const wh of o.wheels || []) wh.flat && wh.lx > 0 && (pull30 += wh.ly > 0 ? 1.15 : -1.15);
-            t > 0 ? o.v += o.acc * t * a * wf30 : t < 0 ? o.v -= .85 * o.acc * -t * a : o.v *= Math.exp(-.9 * a), o.v = l(o.v, .35 * -maxE30, maxE30), o.steer += (e - o.steer) * i(10, a * (o.flatN ? 1.25 : 1)), Math.abs(o.v) > 4 && (o.ang += (2.5 * o.steer + pull30 * .85 * l(Math.abs(o.v) / 200, 0, 1)) * l(Math.abs(o.v) / 190, 0, 1) * (o.v < 0 ? -1 : 1) * a),
+            t > 0 ? o.v += o.acc * t * a * wf30 : t < 0 ? o.v -= .85 * o.acc * -t * a : o.v *= Math.exp(-.9 * a), o.v = l(o.v, .35 * -maxE30, maxE30), o.steer += (steerIn - o.steer) * i(10, a * (o.flatN ? 1.25 : 1)), Math.abs(o.v) > 4 && (o.ang += (2.5 * o.steer + pull30 * .85 * l(Math.abs(o.v) / 200, 0, 1)) * l(Math.abs(o.v) / 190, 0, 1) * (o.v < 0 ? -1 : 1) * a),
             (o.flatN || 0) > 0 && Math.abs(o.v) > 60 && Math.random() < 9 * a && (g.push({ x: o.x + Math.cos(o.ang) * o.L * .3, y: o.y + Math.sin(o.ang) * o.L * .3, vx: e(-14, 14), vy: e(-24, -6), r: e(2.5, 4.5), gr: 12, life: .5, max: .5, a: .32, spr: "#3a3a40", drag: 2, ph: e(0, t) }), Math.random() < .4 && x.push({ x: o.x + Math.cos(o.ang) * o.L * .3, y: o.y + Math.sin(o.ang) * o.L * .3, vx: e(-120, 120), vy: e(-120, 120), life: e(.05, .1), max: .1, drag: 6, len: 1, w: 1, col: "#ffd76a" }))
           }
           Math.abs(o.v) > 1 && (o.x += Math.cos(o.ang) * o.v * a, o.y += Math.sin(o.ang) * o.v * a, o.x = l(o.x, 30, 3770), o.y = l(o.y, 30, 2970)), sn(o), fn(o)
