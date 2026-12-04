@@ -3751,8 +3751,11 @@ body.touch #slots{bottom:198px}
     2 === y && (p *= 2.1, u += .5, x *= .4, g *= .35), 3 === y && (b = !0, g = .12, p *= .7, u += .12), B.save(), B.globalAlpha = r, B.translate(e, a), B.rotate(l), B.scale(.78 * n, .78 * n), B.fillStyle = "rgba(0,0,0,0.16)", B.beginPath(), B.ellipse(-1, .5, 24, 13.5, 0, 0, t), B.fill();
     const m = o.pant || o.uni;
     for (const t of [-1, 1]) {
-      const e = Math.PI + t * p + u * (t > 0 ? 1 : -.5),
-        a = -8,
+      // [v30.1] 다리 기저각 클램프 — 포즈2(큰 다리 벌림)에서 각도가 2π 쪽으로 넘가며
+      // 다리가 몸 앞쪽(머리 방향)으로 젖혀져 '다리가 머리 위로 올라간' 것처럼 보이던 것 수정
+      let e = Math.PI + t * p + u * (t > 0 ? 1 : -.5);
+      e = Math.PI + Math.max(-1.25, Math.min(1.25, e - Math.PI));
+      const a = -8,
         l = 4.2 * t,
         n = a + 8 * Math.cos(e),
         i = l + 8 * Math.sin(e) + 3 * u,
@@ -3821,23 +3824,42 @@ body.touch #slots{bottom:198px}
     const p2 = n(l(e2.k / .55, 0, 1)),
       P2 = e2.pal;
     B.save(), B.translate(e2.x, e2.y), B.rotate(e2.ang + (1 - p2) * .5 * (e2.seed < .5 ? -1 : 1));
-    // 위에서 본 쓰러짐 — 몸길이(머리 거리)가 4px(선 채)→17px(누움)로 늘어나며 무너진다
-    const bl = 4 + 13 * p2, ash = (1 - p2) * 3 * Math.sin(40 * tl);
+    // [v30.1] 쓰러짐 모션 리뉴얼 — 기존은 몸이 4px→17px로 뻐그듯 늘어나는 막대 그래프처럼
+    // 보였다. 3단으로 연출한다: ①무릎 꺾이며 앞/뒤 기울기(0~30%) ②몸통이 길이 방향으로
+    // 눕고 다리가 무릎부터 접힘(30~75%, 시드로 좌우 비대칭) ③착지 후 미세 진정(75~100%).
+    const sway = e2.seed < .5 ? -1 : 1,
+      fold = n(l((e2.k - .16) / .3, 0, 1)),      // 다리 접힘 진행
+      settle = n(l((e2.k - .42) / .13, 0, 1));   // 착지 이후 흔들림 잡기
+    const bl = 4 + 13 * p2,
+      ash = (1 - settle) * 2.2 * Math.sin(38 * tl),
+      sink = 1.6 * p2;
+    B.translate(-sway * 2.4 * p2, sink);
     B.lineCap = "round";
-    // 다리 — 뻗으며 접힘
-    B.strokeStyle = P2.pant || P2.uni, B.lineWidth = 5;
-    B.beginPath(), B.moveTo(-3, -3.4), B.lineTo(-3 - 7 * p2, -3.4 + 1.6 * p2), B.stroke();
-    B.beginPath(), B.moveTo(-3, 3.4), B.lineTo(-3 - 7 * p2, 3.4 - 1.6 * p2), B.stroke();
-    // 몸통
+    // 다리 — 무릎 관절이 있는 2분절로 접힌다(시드에 따라 한쪽이 더 일찍 접힘)
+    B.strokeStyle = P2.pant || P2.uni, B.lineWidth = 5.2;
+    for (const s2 of [-1, 1]) {
+      const dk2 = e2.seed * 7.3 % 1,
+        fk = l(fold * (1.25 - .5 * dk2 * s2), 0, 1),
+        hip = -3 + 1.6 * p2,
+        kneeA = Math.PI - s2 * (.28 + .5 * dk2) * (1 - fk) - fk * .5,
+        kx = hip + 6.5 * Math.cos(kneeA) * (1 - .35 * fk),
+        ky = s2 * (3.4 - 1.1 * fk) + 6.5 * Math.sin(kneeA) * .55,
+        fx = kx + 5.5 * Math.cos(kneeA + s2 * 1.9 * (1 - fk) + fk * s2 * .7),
+        fy = ky + 5.5 * Math.sin(kneeA + s2 * 1.9 * (1 - fk) + fk * s2 * .7);
+      B.beginPath(), B.moveTo(hip, s2 * 3.4), B.lineTo(kx, ky), B.stroke();
+      B.beginPath(), B.moveTo(kx, ky), B.lineTo(fx, fy), B.stroke();
+      B.fillStyle = P2.shoe || "#2a2420", B.save(), B.translate(fx, fy), B.rotate(kneeA), f(B, -1.5, -2.6, 6, 5.2, 2.2), B.fill(), B.restore()
+    }
+    // 몸통 — 기울어지며 길어진다(꺾이는 허리 곡선)
     B.strokeStyle = P2.uni, B.lineWidth = 8.4;
-    B.beginPath(), B.moveTo(-2, 0), B.lineTo(bl * .55, 0), B.stroke();
-    // 팔 — 앞으로 흩어짐(떨림)
+    B.beginPath(), B.moveTo(-2, sway * 1.2 * (1 - p2)), B.quadraticCurveTo(bl * .25, sway * 2.2 * (1 - p2) + ash * .4, bl * .55, 0), B.stroke();
+    // 팔 — 앞으로 흩어짐(떨림은 착지 전까지)
     const aw = 5 + 7 * p2;
     B.lineWidth = 4.4;
     B.beginPath(), B.moveTo(bl * .3, -3), B.lineTo(bl * .3 + aw * .8, -aw - ash), B.stroke();
     B.beginPath(), B.moveTo(bl * .3, 3), B.lineTo(bl * .3 + aw * .5, aw + ash), B.stroke();
-    // 머리
-    B.fillStyle = P2.skin, B.beginPath(), B.arc(bl, 0, 4.4, 0, t), B.fill(), B.fillStyle = P2.hair, B.beginPath(), B.arc(bl - 1.2, 0, 3.6, 0, t), B.fill();
+    // 머리 — 착지 시 살짝 끌려 내려온다
+    B.fillStyle = P2.skin, B.beginPath(), B.arc(bl - 1.5 * settle, ash * .3, 4.4, 0, t), B.fill(), B.fillStyle = P2.hair, B.beginPath(), B.arc(bl - 1.2 - 1.5 * settle, 0, 3.6, 0, t), B.fill();
     B.restore()
   }
 
@@ -4225,8 +4247,14 @@ body.touch #slots{bottom:198px}
     if ("cop" !== t.src)
       for (const t of C) t.dead || i(t.x, t.y, 9.5, t);
     // [v30] 차량은 원형이 아니라 차체 전체 OBB로 판정
+    // [v30.1 치명수정] 기존엔 for-of의 t(차량)가 함수 매개변수 t(탄)를 가려 rayCar의
+    // 원점 인자로 탄 좌표 대신 '차량 자신의 좌표'가 넘어갔다. 차량 중심은 항상 자기 OBB
+    // 안에 있으므로 모든 차가 t=0 즉시 명중을 반환했고, 모든 총알(플레이어·경찰·AI)이
+    // 배열 첫 차량에서 그 자리로 소멸했다 — 총격이 사실상 전멸한 원인.
+    const bx30 = t.x, by30 = t.y;
     for (const t of A) {
-      const f2 = rayCar(t.x, t.y, e, a, t, n);
+      if (t.wrecked) continue;
+      const f2 = rayCar(bx30, by30, e, a, t, n);
       f2 >= 0 && f2 < n && (window.__c30 = (window.__c30 || 0) + 1, n = f2, o = t)
     }
     return o ? {
@@ -5424,6 +5452,7 @@ body.touch #slots{bottom:198px}
     // [v30] 돈 내놓는 모션 — 움츠러들며 계산대를 열고 현금 번들을 두 손으로 내민다
     if (!st.payAnim || st.dead) return;
     const ph = st.payAnim,
+      k = l(ph.t / Math.max(.4, ph.dur), 0, 1),
       ext = n(l((ph.t - .3) / (ph.dur * .5), 0, 1)),
       tr = ph.t < .4 ? Math.sin(26 * tl) * 1.5 : 0,
       ang = Math.atan2(Ua.y - st.y, Ua.x - st.x);
@@ -5626,6 +5655,7 @@ body.touch #slots{bottom:198px}
     return { x: car.x + lx * ca - ly * sa, y: car.y + lx * sa + ly * ca }
   }
   function endJack30(car, ok) {
+    const j = car.jack;
     car.jack = null, car.jackHold = !1, Ua.jack = null;
     const dw = carDoorWorld30(car, -1);
     if (ok) {
@@ -5644,7 +5674,8 @@ body.touch #slots{bottom:198px}
       // 실패 — 밀려남. 이 차는 잠시 다시 뺏을 수 없다.
       car.jackCd = 11 + e(0, 4), car.doorT = 0;
       const an2 = Math.atan2(Ua.y - car.y, Ua.x - car.x);
-      Ua.vx += Math.cos(an2) * 320, Ua.vy += Math.sin(an2) * 320, Ua.stunT = .8, Ol(4, an2, "melee"),
+      // [v30.1] 밀려남 완화 — 320 임펄스+0.8초 스턴은 화면 밖으로 날아갈 수준이라 240/0.55로
+      Ua.vx += Math.cos(an2) * 240, Ua.vy += Math.sin(an2) * 240, Ua.stunT = .55, Ol(4, an2, "melee"),
       L.thud(0, .9), Ml("운전자에게 밀려났다 — 잠시 이 차는 건드릴 수 없다")
     }
   }
@@ -5664,10 +5695,8 @@ body.touch #slots{bottom:198px}
     // [v30 버그수정] 성공 판정을 감쇠보다 먼저 — 감쇠가 먼저면 p=1에 도달해도 무조건 밀려났다
     if (j.p >= 1) { endJack30(car, !0); return }
     j.p -= dt * ("police" === car.kind ? .17 : .13);
-    if (Math.random() < 5 * dt) {
-      // 운전자의 저항 젖힘 — 플레이어가 살짝 밀린다
-      Ua.x += e(-1.6, 1.6), Ua.y += e(-1.6, 1.6)
-    }
+    // [v30.1] 프레임마다 ±1.6px 랜덤으로 흔들던 코드 제거 — 지글거리는 진동이 아니라
+    // 게이지 기복(감쇠)과 운전자 모션(렌더의 sin 흔들림)으로 저항을 표현한다
     if (j.p <= 0) { endJack30(car, !1); return }
     j.p = l(j.p, 0, 1)
   }
@@ -5712,7 +5741,7 @@ body.touch #slots{bottom:198px}
     // 저항 — 게이지가 자동으로 줄어든다(경찰은 훨씬 강하다)
     // [v30 버그수정] 성공 판정 먼저 — 감쇠가 먼저라면 연타로도 제압이 못 됐다
     if (g.p >= 1) {
-      o.downT = g.cop ? 2.6 : e(3.2, 4.6), o.subdued = tl, o.threatByP = !1, o.reportT = void 0, o.grabbed = null,
+      o.downT = g.cop ? e(7, 10) : e(3.2, 4.6), o.subdued = tl, o.threatByP = !1, o.reportT = void 0, o.grabbed = null,
       Ea(o, ["윽…", "그만…", "포기…"][a(0, 2)], "#f2f2ee");
       g.cop && (po = 4, wo = 8, vo(.7, Ua.x, Ua.y));
       vo(.4, Ua.x, Ua.y), Ml("제압했다! E로 끌고 다니거나 내려놓을 수 있다");
@@ -5885,9 +5914,16 @@ body.touch #slots{bottom:198px}
   // ----- 트렁크(13) -----
   var trunkOn30 = null;
   function openTrunk30(car) {
+    // [v30.1] 끌고 온 시체·제압자는 팝업 없이 즉시 수납 — 사용자 요청
+    if (Ua.drag && !car.trunkOpen) {
+      trunkAction30(car, "inbody", -1);
+      return
+    }
     car.trunkOpen = !car.trunkOpen, car.trunkT = car.trunkT || 0, L.door();
-    if (!car.trunkOpen) { trunkOn30 = null, al = !1, pl.classList.remove("on"); return }
-    trunkOn30 = car, al = !0, renderTrunk30(), pl.classList.add("on")
+    if (!car.trunkOpen) { trunkOn30 = null; return }
+    // [v30.1] 기존 모달(#shop 패널) 대신 화면 속 트렁크 옆에 소형 HUD를 그린다.
+    // al(UI 점유 플래그)을 건드리지 않으므로 트렁크를 보면서도 이동·사격이 가능하다.
+    trunkOn30 = car, Ml("트렁크 — 숫자키(1~9)로 꺼내기 · E로 닫기 · 멀어지면 저절로 닫힌다")
   }
   function renderTrunk30() {
     const car = trunkOn30;
@@ -5947,7 +5983,11 @@ body.touch #slots{bottom:198px}
     renderTrunk30()
   }
   function trunkTick30(dt) {
-    for (const c of A) c.trunkT !== undefined && (c.trunkT += ((c.trunkOpen ? 1 : 0) - c.trunkT) * i(8, dt))
+    for (const c of A) c.trunkT !== undefined && (c.trunkT += ((c.trunkOpen ? 1 : 0) - c.trunkT) * i(8, dt));
+    // [v30.1] 트렁크 HUD 자동 닫기 — 멀어지거나 차가 파손되면 닫는다
+    if (trunkOn30 && (trunkOn30.wrecked || Math.hypot(Ua.x - trunkOn30.x, Ua.y - trunkOn30.y) > 150)) {
+      trunkOn30.trunkOpen = !1, trunkOn30 = null
+    }
   }
   // ----- 월드 초기화(첫 틱에 1회) -----
   var v30Init = !1;
@@ -6021,9 +6061,7 @@ body.touch #slots{bottom:198px}
         B.save(), B.translate(cm.x, cm.y - 2), B.rotate(an), B.fillStyle = cm.alarm > 0 ? "#e04a3a" : "#2e3138", f(B, -7, -3.4, 12, 6.8, 2), B.fill(), B.fillStyle = "rgba(255,255,255,.25)", B.fillRect(2.4, -2.2, 2.2, 4.4), B.restore();
         Math.floor(2 * tl) % 2 && (B.fillStyle = cm.alarm > 0 ? "#ff4a3a" : "#c23a30", B.beginPath(), B.arc(cm.x, cm.y - 5, 1.4, 0, t), B.fill())
       }
-      // 시야 원뿔(은은하게)
-      B.save(), B.globalAlpha = .028 + (cm.alarm > 0 ? .06 : 0) + .012 * Math.sin(tl * 2 + cm.ph), B.fillStyle = cm.alarm > 0 ? "#ff5a3c" : "#3a6ea8";
-      B.beginPath(), B.moveTo(cm.x, cm.y), B.arc(cm.x, cm.y, cm.range, an - cm.fov / 2, an + cm.fov / 2), B.closePath(), B.fill(), B.restore()
+      // [v30.1] 시야 원뿔(부채꼴) 제거 — 사용자 요청. 카메라·감지 로직은 그대로.
     }
     // 버스 문 + 승객 하차 문
     for (const c of A) {
@@ -6052,10 +6090,12 @@ body.touch #slots{bottom:198px}
         B.save(), B.translate(dw.x, dw.y), B.rotate(c.ang + (c.doorT || 0) * 1.15), B.fillStyle = "rgba(20,22,28,.9)", f(B, -2.4, -8, 5, 16, 2), B.fill(), B.restore();
         // 운전자(차주) — 몸을 젖히며 저항
         const j = c.jack;
-        B.save(), B.translate(dw.x, dw.y), B.rotate(c.ang), B.fillStyle = "#3a4436", B.beginPath(), B.arc(2 - 3 * j.t % 2, -3, 4, 0, t), B.fill();
+        B.save(), B.translate(dw.x, dw.y), B.rotate(c.ang), B.fillStyle = "#3a4436", B.beginPath(), B.arc(2 - ("tug" === j.ph ? Math.sin(10 * tl) * 2.6 : .8), -3, 4, 0, t), B.fill();
         const wob = "tug" === j.ph ? Math.sin(16 * tl) * 2.4 : 0;
         B.strokeStyle = "#3a4436", B.lineWidth = 3.4, B.lineCap = "round", B.beginPath(), B.moveTo(0, -3), B.lineTo(-9 - wob, -5), B.stroke(), B.beginPath(), B.moveTo(0, 2), B.lineTo(-9 + wob, 4), B.stroke(), B.restore();
-        "tug" === j.ph && ringGauge30(c.x, c.y - c.Wd / 2 - 18, Ua.jack ? Ua.jack.p : 0, "#e8a13a", 15, "E 연타!")
+        // [v30.1] 게이지를 차 회전에 맞춘 운전석 문 위에 붙인다 — 기존(c.y 고정 오프셋)은
+        // 세로 차량에서 게이지가 차 반대편에 떠 있었다
+        "tug" === j.ph && ringGauge30(dw.x, dw.y - 22, Ua.jack ? Ua.jack.p : 0, "#e8a13a", 15, "E 연타!")
       }
       // NPC 운전자 실루엣(AI 차량)
       if (!c.driver && c.ai && !c.wrecked && Math.abs(c.v) > 1) {
@@ -6090,7 +6130,29 @@ body.touch #slots{bottom:198px}
     // 수류탄 자세
     drawGrenPose30();
     // 돈 내놓는 직원
-    for (const st of R) st.payAnim && drawPayAnim30(st)
+    for (const st of R) st.payAnim && drawPayAnim30(st);
+    // [v30.1] 트렁크 HUD — 모달 대신 트렁크 옆에 소형 목록. 숫자키로 꺼낸다.
+    if (trunkOn30) {
+      const tc = trunkOn30,
+        rx = tc.x + Math.cos(tc.ang) * -(tc.L / 2 + 6),
+        ry = tc.y + Math.sin(tc.ang) * -(tc.L / 2 + 6),
+        its = tc.trunk.slice(0, 9),
+        lw2 = 128,
+        lh2 = 24 + Math.max(1, its.length) * 14;
+      B.save(), B.translate(rx, ry - lh2 / 2 - 14);
+      B.fillStyle = "rgba(250,248,243,.94)", B.strokeStyle = "rgba(20,20,20,.8)", B.lineWidth = 1.5;
+      f(B, 0, 0, lw2, lh2, 5), B.fill(), B.stroke();
+      B.textAlign = "left", B.textBaseline = "alphabetic", B.fillStyle = "#141414";
+      B.font = "bold 10px ui-monospace,monospace", B.fillText("트렁크 (E 닫기)", 8, 15);
+      B.font = "9.5px ui-monospace,monospace";
+      if (!its.length) {
+        B.fillStyle = "rgba(20,20,20,.45)", B.fillText("비어 있다", 8, 31)
+      } else its.forEach((it2, i2) => {
+        const nm = "body" === it2.type ? "시체" : "wep" === it2.type ? _a[it2.id].name : FOODS[it2.item.id].name;
+        B.fillStyle = "body" === it2.type ? "#8a2a22" : "#141414", B.fillText((i2 + 1) + "  " + nm, 8, 31 + 14 * i2)
+      });
+      B.restore(), B.textAlign = "left", B.globalAlpha = 1
+    }
   }
   // ----- 인벤토리(15) -----
   var invOn30 = !1;
@@ -6343,6 +6405,11 @@ body.touch #slots{bottom:198px}
       }
       if ("Equal" !== t.code && "NumpadAdd" !== t.code || Ll(1.12), "Minus" !== t.code && "NumpadSubtract" !== t.code || Ll(1 / 1.12), "Digit0" !== t.code && "Numpad0" !== t.code || (Il = 1), Ya[t.code] = !0, !t.repeat && ("KeyR" === t.code && zl(), "KeyM" === t.code && Ml(L.toggleMute() ? "소리 끔" : "소리 켬"), "KeyE" === t.code && (ll = !0), "KeyF" === t.code && (Ua.veh ? (L.horn(), xo(Ua.x, Ua.y, 160, !1)) : Ua.grab ? Ua.grab.p = Math.min(1, Ua.grab.p + .075) : tryGrab30()), "KeyQ" === t.code && Ua.inv.length > 1 && Bl((Ua.slot + 1) % Ua.inv.length), t.code.startsWith("Digit"))) {
         const e = parseInt(t.code.slice(5), 10) - 1;
+        // [v30.1] 트렁크 HUD가 열려 있으면 숫자키는 무기 선택 대신 트렁크 물건 꺼내기
+        if (trunkOn30 && e >= 0 && e < trunkOn30.trunk.length) {
+          trunkAction30(trunkOn30, "out", e);
+          return
+        }
         // [v21] 가게 안에서 1번 — 가장 가까운 직원에게 돈을 내놓으라고 요구한다(강도)
         if (!(0 === e && shopRob())) {
           // [v30] 1~5 무기 · 6~9 음식 · Q로 전체 무기 순환(T에서도 클릭 장착)
@@ -7869,6 +7936,17 @@ body.touch #slots{bottom:198px}
     return Bo() || t >= 2 && Io <= 0 ? 2 : t >= 1 || Io > 0 || po > 0 ? 1 : 0
   }
 
+  // [v30.1] 차량에 가로막힌 사선 판정 — 경찰이 차량 뒤에 숨은 대상을 향해 총알을
+  // 차체에 낭비하지 않게 한다. ga(벽 LOS)는 차량을 보지 않으므로 별도 검사가 필요.
+  function carBlocksShot30(x0, y0, x1, y1) {
+    const dx = x1 - x0, dy = y1 - y0, d = Math.hypot(dx, dy) || 1;
+    for (const c of A) {
+      if (c.wrecked) continue;
+      const t = rayCar(x0, y0, dx, dy, c, d - 10);
+      if (t >= 0 && t * d > 14 && t * d < d - 14) return c
+    }
+    return null
+  }
   function zo(t, e, a, l) {
     const o = Math.cos(a),
       n = Math.sin(a);
@@ -8016,7 +8094,9 @@ body.touch #slots{bottom:198px}
   function zoneDanger(x, y) {
     if (tl - shotT < 3.5 && Math.hypot(x - shotX, y - shotY) < 340) return 1;
     for (const c of C)
-      if (!c.dead && ("engage" === c.state || "hunt" === c.state) && Math.hypot(c.x - x, c.y - y) < 360) return 1;
+      // [v30.1] 교전·수색 경찰도 '환자 근처에 플레이어가 있을 때'만 위험으로 본다 —
+      // 기존엔 멀리 수색 중인 경찰만으로도 위험 판정이 유지돼 구급차가 영구 대기했다
+      if (!c.dead && ("engage" === c.state || "hunt" === c.state) && Math.hypot(c.x - x, c.y - y) < 360 && Math.hypot(Ua.x - x, Ua.y - y) < 450) return 1;
     if (!Ua.dead && (Eo() >= 2 || ko > 0) && Math.hypot(Ua.x - x, Ua.y - y) < 300) return 1;
     for (const q of R)
       if (!q.dead && ("brawl" === q.state || "resist" === q.state) && Math.hypot(q.x - x, q.y - y) < 220) return .6;
@@ -8061,7 +8141,7 @@ body.touch #slots{bottom:198px}
         badT: 0
       };
       polSirenOn() || L.alarmStart("siren")
-    } else ambSt.stage = "toStage", ambSt.sp = null, ambSt.safeT = 0, ambSt.patLoaded = !1
+    } else ambSt.stage = "toStage", ambSt.sp = null, ambSt.safeT = 0, ambSt.waitT = 0, ambSt.forcedGo = !1, ambSt.patLoaded = !1
   }
 
   function stagePoint(px, py) {
@@ -8377,13 +8457,20 @@ body.touch #slots{bottom:198px}
       case "wait":
         // 위험도 임계값 이하 N초 유지 → 진입. 위험이 감지되면 카운터 리셋
         zoneDanger(medReq.x, medReq.y) > 0 ? S.safeT = 0 : S.safeT += dt;
+        // [v30.1] 위독 환자 강제 진입 — 16초 대기 후에도 위험해도 총성이 6초 이상 없으면
+        // 환자를 버려두지 않는다(기존엔 wanted 플레이어가 근처에만 있어도 영구 대기).
+        S.waitT = (S.waitT || 0) + dt;
         if (S.safeT >= 6) {
-          S.stage = "go", S.dropTgt = null;
+          S.stage = "go", S.dropTgt = null, S.forcedGo = !1;
           Ml("현장 안전 확인 — 구급대원 진입합니다")
+        } else if (S.waitT > 16 && injLv(p) === 2 && tl - shotT > 6) {
+          S.stage = "go", S.dropTgt = null, S.forcedGo = !0;
+          Ml("환자가 위독하다 — 위험을 무릅쓰고 진입합니다")
         }
         break;
       case "go":
-        if (zoneDanger(medReq.x, medReq.y) > 0) {
+        // [v30.1] 강제 진입 중엔 위험 재판정으로 재후퇴하지 않는다(무한 왕복 방지)
+        if (!S.forcedGo && zoneDanger(medReq.x, medReq.y) > 0) {
           S.stage = "toStage", S.sp = null, S.safeT = 0, S.driveT = 0, amb.sirenOn = !1, polSirenOn() || L.alarmStop();
           break
         }
@@ -8408,7 +8495,7 @@ body.touch #slots{bottom:198px}
         const lead = S.meds && S.meds[0];
         // [v27] 치료 중 지속 감시 — ① 환자 구역 위험 재발(총성·교전·적대 접근) ② 대원 이탈.
         // 어느 쪽이든 1.2초 지속되면 처치를 중단하고 시민 대피 행동에 따라 후퇴한다.
-        const bad = zoneDanger(p.x, p.y) > 0 || !lead || lead.dead || lead.inAmb || !lead.medWork || lead.medWork.stop || "flee" === lead.state || "stun" === lead.state || "reporting" === lead.state || "resist" === lead.state;
+        const bad = (!S.forcedGo && zoneDanger(p.x, p.y) > 0) || !lead || lead.dead || lead.inAmb || !lead.medWork || lead.medWork.stop || "flee" === lead.state || "stun" === lead.state || "reporting" === lead.state || "resist" === lead.state;
         S.badT = bad ? (S.badT || 0) + dt : 0;
         if (S.badT > 1.2) {
           // 위험 재발·대원 이탈 → 처치 중단, 시민 대피 행동에 따라 후퇴
@@ -10037,7 +10124,7 @@ body.touch #slots{bottom:198px}
         let s = Math.atan2(Xa.wy - Ua.y, Xa.wx - Ua.x);
         // [v21] 조준 기능(우클릭/Z) 폐지 — 화면은 항상 마우스를 따라 바라본다
         if (Ua.kbAim = !1, Ua.kbPrev = !1, Ua.ang += r(Ua.ang, s) * i(34, t), Ua.sinceShot += 0, Ua.guard = !!((Xa.rdown || Ya.KeyZ) && "fists" === El() && !Ua.dead && !Ua.sitting && Ua.robT < 0 && Ua.punchT < 0 && Ua.taserT <= 0 && Ua.drawT >= 1 && (void 0 === Ua.holT || Ua.holT < 0) && Ua.reload < 0 && Ua.st > 4), Ua.guard && (Ua.st = Math.max(0, Ua.st - 5 * t)), // [v21] 총을 들고(뽑아 놓고) 있으면 그것이 곧 조준 자세 — 총구 방향이 조준선
-            Ua.aiming = "gun" === _a[El()].kind && !Ua.dead && !Ua.sitting && Ua.robT < 0 && Ua.drawT >= 1 && (void 0 === Ua.holT || Ua.holT < 0) && Ua.reload < 0 && Ua.punchT < 0 && Ua.swingT < 0 && Ua.taserT <= 0, Ua.aiming && function() {
+            Ua.aiming = "gun" === (_a[El()] || {}).kind && !Ua.dead && !Ua.sitting && Ua.robT < 0 && Ua.drawT >= 1 && (void 0 === Ua.holT || Ua.holT < 0) && Ua.reload < 0 && Ua.punchT < 0 && Ua.swingT < 0 && Ua.taserT <= 0, Ua.aiming && function() {
             if (!Ua.aiming || Ua.dead) return !1;
             const t = Hl();
             for (const e of C) {
@@ -10160,6 +10247,8 @@ body.touch #slots{bottom:198px}
           if (Ua.fslot >= 0 && Ua.foods[Ua.fslot]) return void throwFood();
           const t = El(),
             a = _a[t];
+          // [v30.1] 슬롯이 비었거나(El()===undefined) 알 수 없는 아이템이면 무시 — 기존엔 여기서 TypeError로 루프 전체가 깨졌다
+          if (!t || !a) return;
           "gun" === a.kind ? Ua.ammo[t].mag > 0 ? Ua.ext > .7 && Ua.drawT >= 1 && function() {
             const t = El(),
               a = _a[t],
@@ -10721,7 +10810,7 @@ body.touch #slots{bottom:198px}
               break
             }
             case "gawk":
-              f.gawkT -= o, f.vx *= Math.exp(-6 * o), f.vy *= Math.exp(-6 * o), f.ang += r(f.ang, Math.atan2(f.gawkP.y - f.y, f.gawkP.x - f.x)) * i(6, o), (f.gawkT <= 0 || Math.random() < .12 * o) && (f.state = "wander", Vl(f));
+              f.gawkT -= o, f.vx *= Math.exp(-6 * o), f.vy *= Math.exp(-6 * o), f.ang += r(f.ang, Math.atan2(f.gawkP.y - f.y, f.gawkP.x - f.x)) * i(6, o), (!f.gawkP || f.gawkT <= 0 || Math.random() < .12 * o) && (f.state = "wander", Vl(f));
               break;
             case "argue":
               f.stT -= o, f.vx *= Math.exp(-8 * o), f.vy *= Math.exp(-8 * o), f.partner && !f.partner.dead && (f.ang += r(f.ang, Math.atan2(f.partner.y - f.y, f.partner.x - f.x)) * i(8, o)), Math.random() < .8 * o && Ea(f, ["야!", "뭐라 했나?", "비켜봐", "미쳤나"][a(0, 3)], "#f2f2ee"), (f.stT <= 0 || !f.partner || f.partner.dead) && (f.partner && !f.partner.dead ? (f.state = "brawl", "argue" === f.partner.state && (f.partner.state = "brawl"), Ea(f, "좋아, 해보자!", "#f2f2ee")) : (f.state = "wander", Vl(f), f.partner = null));
@@ -10887,6 +10976,17 @@ body.touch #slots{bottom:198px}
           c.stam = l((c.stam || 1) + ("engage" === c.state || "arrest" === c.state ? -.05 : "respond" === c.state || "hunt" === c.state ? -.012 : .03) * t, .68, 1),
           c.speed = c.baseSpd * c.stam,
           c.scanCd = Math.max(0, (c.scanCd || 0) - t);
+          // [v30.1] 제압·기절로 쓰러진 경찰 — 기존엔 downT가 감소하지도 않고 상태 기계도
+          // 계속 돌아 '쓰러져 있어야 할 경찰이 서서 걸으며 총까지 쏘고', 렌더도 서 있는
+          // 몸으로 그려져 다리 방향이 뒤집혀 보였다. 이제 쓰러진 동안은 행동을 멈추고
+          // 시간이 지나면 일어난다(아래 렌더 단계에서 누운 자세로 그려진다).
+          if (c.downT > 0) {
+            c.downT -= t, c.state = "patrol", c.grabbing = !1, c.grabWind = 0, c.taserAim = -1;
+            const kd30 = Math.exp(-9 * t);
+            c.vx *= kd30, c.vy *= kd30, c.x += c.vx * t, c.y += c.vy * t, ha(c, 9, 0);
+            c.downT <= 0 && (c.subdued = !1, Ea(c, ["윽, 다시 잡는다!", "이따 보자!"][a(0, 1)], "#f2f2ee"));
+            continue
+          }
           const h = Math.hypot(Ua.x - c.x, Ua.y - c.y),
             y = Math.atan2(Ua.y - c.y, Ua.x - c.x),
             d = h < 55 || Math.abs(r(c.ang, y)) < 1.75,
@@ -11073,7 +11173,18 @@ body.touch #slots{bottom:198px}
                     a0 = Ua.x + Ua.vx * t,
                     a1 = Ua.y + Ua.vy * t;
                   if (!ga(c.x, c.y, a0, a1, !0)) c.burstCool = .28, c.strafeT = Math.min(c.strafeT, .3);
-                  else {
+                  else if (carBlocksShot30(c.x, c.y, a0, a1)) {
+                    // [v30.1] 차량이 사선을 막았다 — 총알을 차체에 낭비하지 말고 측면으로
+                    // 빠져 각도를 연다. 막힌 차 반대편으로 strafe 방향을 골라 관성까지 부여.
+                    c.burstCool = .3, c.strafeT = Math.max(c.strafeT, e(.5, .9));
+                    const bc30 = carBlocksShot30(c.x, c.y, a0, a1),
+                      cr30 = (a0 - c.x) * (bc30.y - c.y) - (a1 - c.y) * (bc30.x - c.x),
+                      sd30 = y + Math.PI / 2 * (cr30 > 0 ? -1 : 1);
+                    c.strafeDir = cr30 > 0 ? -1 : 1;
+                    if ((c.carNudgeT || 0) < tl) {
+                      c.carNudgeT = tl + 1, c.vx += 130 * Math.cos(sd30), c.vy += 130 * Math.sin(sd30)
+                    }
+                  } else {
                     const a = Math.atan2(a1 - c.y, a0 - c.x) + e(-.04, .04);
                     zo(c.x, c.y, a, h) ? c.burstCool = .15 : (ua("cop", c.gun, c.x, c.y, a, 6, .42), c.burst--, c.burstCool = .12, c.rec = Math.min(1, c.rec + .45), 0 === c.burst && xg(c.x, c.y, 540), c.kick += e(-.05, .05))
                   }
@@ -12238,7 +12349,7 @@ body.touch #slots{bottom:198px}
           }
           // [v27b] 머리 위 체력바 제거 — 부상은 몸(출혈·절뚝거림·오혈)으로만 표현한다
           for (const t of R) !t.dead && !t.carriedBy && !t.inAmb && i(t) && ("cyclist" === t.behavior && t.downT <= 0 && Kn(t), void 0 !== t.fallK && t.fallK < .42 ? drawFall({ x: t.x, y: t.y, ang: t.ang, pal: t.pal, cs: t.cs, seed: t.seed || (t.seed = Math.random()), k: t.fallK / .42 * .55 }) : t.downT > 0 ? Fn(t) : t.riseK > 0 ? drawFall({ x: t.x, y: t.y, ang: t.ang, pal: t.pal, cs: t.cs, seed: t.seed || (t.seed = Math.random()), k: .55 * (1 - t.riseK / .38) }) : t.seat && t.seat.bed && t.sitting ? (void 0 === t.seed && (t.seed = Math.random()), sa(t.x, t.y, t.seat.h >= t.seat.w ? Math.PI / 2 : 0, t.pal, t.cs, t.seed, 1, 0, 0)) : ra(t), jn(t), t.flashT > 0 && va(t));
-          for (const t of C) !t.dead && i(t) && (ra(t), drawCopExtras30(t), "traffic" === t.role && "direct" === t.state && Vn(t), t.grabbing && Gn(t), t.flashT > 0 && va(t));
+          for (const t of C) !t.dead && i(t) && ((t.downT > 0 || t.stunT > .2 ? Fn(t) : ra(t)), drawCopExtras30(t), t.downT <= 0 && "traffic" === t.role && "direct" === t.state && Vn(t), t.downT <= 0 && t.grabbing && Gn(t), t.flashT > 0 && va(t));
           // [v27] 들것에 부축된 환자 렌더 — 대원 뒤에 스트레처+환자가 그려진다
           for (const t of R) !t.dead && t.carriedBy && !t.inAmb && i(t) && drawStretcher(t);
           for (const t of C) !t.dead && i(t) && t.taserAim >= 0 && $n(t);
