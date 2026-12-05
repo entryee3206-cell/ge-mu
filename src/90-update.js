@@ -224,7 +224,11 @@
         if (function(t) {
             void 0 !== Ua.holT && Ua.holT >= 0 && (Ua.holT += t, Ua.holT >= .2 && (Ua.slot = Ua.nextSlot, Ua.nextSlot = -1, Ua.holT = -1, Ua.drawT = 0, Ua.drawSfx = !1, L.door(), Rl())), Ua.drawT < 1 && (void 0 === Ua.holT || Ua.holT < 0) && (Ua.drawT = Math.min(1, Ua.drawT + t / .34), !Ua.drawSfx && Ua.drawT > .45 && (Ua.drawSfx = !0, L.tink(0, .28)))
           }(t), Ua.sinceShot += t, Ua.hurtT = Math.max(0, Ua.hurtT - t), Ua.graceT = Math.max(0, (Ua.graceT || 0) - t), Ua.bubbleT > 0 && (Ua.bubbleT -= t), Ua.taserT = Math.max(0, (Ua.taserT || 0) - t), Ua.dead) return Ua.deadT += t, Al(null), void(Ua.deadT > 2.6 && function() {
-          Ua.dead = !1, Ua.hp = Ua.maxHp, Ua.st = 100, Ua.exhaust = !1, Ua.money = Math.max(0, Ua.money - 1e4), go.level = 0, go.sinceCrime = 99, go.sinceSeen = 99, go.pend = null, go.tipT = 0;
+          // [v38] 사망 치료비를 체포 벌금과 동일 규칙으로 통일 — 기존엔 고정 ₩1만이라
+          // 소지금 3.3만 이상이면 '체포(30%)보다 죽는 게 이득'인 역전이 생겼다.
+          // 이제 양쪽 모두 max(₩10,000, 소지금 30%)라 사망이 체포보다 절대 싸지 않다.
+          const fee38 = Math.min(Ua.money, Math.max(1e4, Math.round(.3 * Ua.money)));
+          Ua.dead = !1, Ua.hp = Ua.maxHp, Ua.st = 100, Ua.exhaust = !1, Ua.money = Math.max(0, Ua.money - fee38), go.level = 0, go.sinceCrime = 99, go.sinceSeen = 99, go.pend = null, go.tipT = 0;
           calmCivilians();
           for (let t = C.length - 1; t >= 0; t--) C.splice(t, 1);
           spawnStationCops(),

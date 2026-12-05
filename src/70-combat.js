@@ -146,7 +146,8 @@
         Ua.armor && "melee" !== l && (Ua.armor.hp -= t * .8, t *= "boom" === l ? .8 : .42, Ua.armor.hp <= 0 && (Ua.armor = null, Ml("방탄복이 파손됐다!"))), Ua.hp -= t, Ua.hurtT = .25,
         // [v38] 피격 방향 — 렌더링이 이 각도를 읽어 화면 가장자리에 지시 플래시를 그린다.
         // 기존엔 알 수 없는 방향의 공격을 '전체 화면 빨강 0.25초'로만 알아차렸다.
-        Number.isFinite(a) && (Ua.hurtDir = a),
+        // 인자 a는 '공격원 → 플레이어' 방향이라, 표시용인 '플레이어 → 공격원'으로 +π 돌려 저장.
+        Number.isFinite(a) && (Ua.hurtDir = a + Math.PI),
         // [v38] 피격 히트스톱 — 적을 맞힐 때만 Qa(슬로우)가 걸려 내가 맞을 땐 무반응이었다.
         Qa = Math.max(Qa, Math.min(.06, .02 + .0016 * t)),
         Ja = Math.min(1, Ja + .3), v.push({

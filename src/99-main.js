@@ -570,15 +570,19 @@
         }(r, s),
         function() {
           if (B.setTransform(O, 0, 0, O, 0, 0), Ua.hurtT > 0 && (B.fillStyle = "rgba(180,40,30," + 1.4 * Ua.hurtT + ")", B.fillRect(0, 0, H, z)),
-          // [v38] 피격 방향 지시 플래시 — 맞은 방향의 화면 가장자리로 흐르는 붉은 그라디언트.
-          // (기존: 전체 화면 빨강만으로 '어디서 맞았는지' 알 수 없었다. hurtDir는 월드 좌표 각.)
-          Ua.hurtT > 0 && 0 !== Ua.hurtDir && function() {
-            const dx = Math.cos(Ua.hurtDir), dy = Math.sin(Ua.hurtDir),
-              rad = Math.max(H, z) / _n * .62,
+          // [v38] 피격 방향 지시 플래시 — 공격원 쪽 화면 가장자리로 붉게 번진다.
+          // (기존: 전체 화면 빨강만으로 '어디서 맞았는지' 알 수 없었다.)
+          // 좌표 주의: 이 블록은 setTransform(O,0,0,O,0,0) 화면 좌표계이므로 월드 좌표를
+          // 직접 쓰면 위치가 어긋난다 — 월드→화면 변환을 조준선(아래 e/a 계산)과 동일 방식으로.
+          Ua.hurtT > 0 && function() {
+            const sx = (Ua.x - (Za.x + Za.kx)) * _n + H / 2,
+              sy = (Ua.y - (Za.y + Za.ky)) * _n + z / 2,
+              dx = Math.cos(Ua.hurtDir), dy = Math.sin(Ua.hurtDir),
+              rad = Math.max(H, z),
               a2 = l(Ua.hurtT / .25, 0, 1);
-            const g2 = B.createLinearGradient(Ua.x, Ua.y, Ua.x + dx * rad, Ua.y + dy * rad);
+            const g2 = B.createLinearGradient(sx, sy, sx + dx * rad, sy + dy * rad);
             g2.addColorStop(0, "rgba(255,60,44,0)"), g2.addColorStop(1, "rgba(255,70,50," + (.62 * a2).toFixed(3) + ")"),
-            B.save(), B.fillStyle = g2, B.fillRect(0, 0, H, z), B.restore()
+            B.fillStyle = g2, B.fillRect(0, 0, H, z)
           }(),
           Ua.taserT > 0) {
             const t = l(Ua.taserT / 2.8, 0, 1);
@@ -640,7 +644,7 @@
           for (const t of C) t.dead || Rn.fillRect(t.x * e - 1.5, t.y * a - 1.5, 3, 3);
           const l = H / _n * e,
             o = z / _n * a;
-          Rn.strokeStyle = "rgba(20,20,20,.4)", Rn.lineWidth = 1, Rn.strokeRect(Za.x * e - l / 2, Za.y * a - o / 2, l, o), Rn.fillStyle = "#141414", Rn.beginPath(), Rn.arc(Ua.x * e, Ua.y * a, 3, 0, t), Rn.fill(), Rn.strokeStyle = "#141414", Rn.lineWidth = 1.6, Rn.beginPath(), Rn.moveTo(Ua.x * e, Ua.y * a), Rn.lineTo(Ua.x * e + 6 * Math.cos(Ua.ang), Ua.y * a + 6 * Math.sin(Ua.ang)), Rn.stroke(), go.pend > 0 && (Rn.strokeStyle = "rgba(210,150,40," + (.45 + .4 * Math.sin(7 * tl)) + ")", Rn.lineWidth = 1.4, Rn.beginPath(), Rn.arc(go.ax * e, go.ay * a, 4.5, 0, t), Rn.stroke()), go.level > 0 && (Rn.strokeStyle = "rgba(194,58,48," + (.5 + .5 * Math.sin(6 * tl)) + ")", Rn.lineWidth = 2, Rn.strokeRect(1, 1, 198, 156))
+          Rn.strokeStyle = "rgba(20,20,20,.4)", Rn.lineWidth = 1, Rn.strokeRect(Za.x * e - l / 2, Za.y * a - o / 2, l, o), Rn.fillStyle = "#141414", Rn.beginPath(), Rn.arc(Ua.x * e, Ua.y * a, 3, 0, t), Rn.fill(), Rn.strokeStyle = "#141414", Rn.lineWidth = 1.6, Rn.beginPath(), Rn.moveTo(Ua.x * e, Ua.y * a), Rn.lineTo(Ua.x * e + 6 * Math.cos(Ua.ang), Ua.y * a + 6 * Math.sin(Ua.ang)), Rn.stroke(), go.pend && Number.isFinite(go.pend.x) && (Rn.strokeStyle = "rgba(210,150,40," + (.45 + .4 * Math.sin(7 * tl)) + ")", Rn.lineWidth = 1.4, Rn.beginPath(), Rn.arc(go.pend.x * e, go.pend.y * a, 4.5, 0, t), Rn.stroke()), go.level > 0 && (Rn.strokeStyle = "rgba(194,58,48," + (.5 + .5 * Math.sin(6 * tl)) + ")", Rn.lineWidth = 2, Rn.strokeRect(1, 1, 198, 156))
         }(), La()
     }()
     } catch (ef34) { globalThis.frameErr34 && globalThis.frameErr34(ef34) }
