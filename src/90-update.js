@@ -314,6 +314,7 @@
         const v = mt(Ua.x, Ua.y, -2);
         // [v27] 플레이어 부상 — 출혈 데칼 + 저체력 이동 감속/절뚝거림
         woundTick(Ua, t);
+        scentTick30(t);
         Ua.swim = v;
         const M = C.reduce((t, e) => t + (e.grabbing && !e.dead ? 1 : 0), 0),
           k = (m ? 212 : 150) * (1 - .22 * Math.min(1, Ua.rec)) * (Ua.reload >= 0 ? .88 : 1) * (v ? .4 : 1) * (Ua.guard ? .58 : 1) * (Ua.aiming ? .62 : 1) * (Ua.taserT > 0 ? .15 : 1) * (M > 0 ? .42 : 1) * (Ua._im || 1) * (Ua.stunT > 0 ? .12 : 1) * (Ua.jack ? 0 : 1) * (Ua.grab ? .55 : 1) * (Ua.drag ? .6 : 1),
@@ -1162,7 +1163,7 @@
             c.tx = t.x, c.ty = t.y
           }
           if (x) {
-            if (go.sinceSeen = 0, c.lx = Ua.x, c.ly = Ua.y, c.lostT = 0, c.lvx = Ua.vx, c.lvy = Ua.vy,
+            if (go.sinceSeen = 0, c.lx = Ua.x, c.ly = Ua.y, c.lostT = 0, c.lvx = Ua.vx, c.lvy = Ua.vy, c.trailT = tl,
             // [v36] 새 목격 = 추론 리셋 — 수색 예측이 진행형(거리 누적)이므로 목격 시마다
             // 수색 단계를 0으로 되돌려 다시 가까운 곳부터 추론한다
             c.searchN = 0,
@@ -1182,7 +1183,7 @@
                 // 듣고 추적에 합류한다('한 명만 아는' 문제 해소). 마지막 목격 '당시의' 속도도 공유.
                 const isHelp30 = "respond" === t.state || "hunt" === t.state || "arrest" === t.state
                   || "patrol" === t.state && go.level > 0 && s(t.x, t.y, Ua.x, Ua.y) < 81e4;
-                isHelp30 && (t.lx = Ua.x + 1.3 * Ua.vx + e(-70, 70), t.ly = Ua.y + 1.3 * Ua.vy + e(-70, 70), t.lvx = Ua.vx, t.lvy = Ua.vy, t.tx = t.lx, t.ty = t.ly, t.path = null, "patrol" === t.state && (t.state = "hunt"))
+                isHelp30 && (t.lx = Ua.x + 1.3 * Ua.vx + e(-70, 70), t.ly = Ua.y + 1.3 * Ua.vy + e(-70, 70), t.lvx = Ua.vx, t.lvy = Ua.vy, t.trailT = tl, t.tx = t.lx, t.ty = t.ly, t.path = null, "patrol" === t.state && (t.state = "hunt"))
               }
             }
           } else {
@@ -1579,6 +1580,18 @@
                 // 도착한 건물 문이 320px 안이면 그 건물을 수색 대상에 넣는다(5성 상점 미진입의
                 // 마지막 경로 차단).
                 let t = !1;
+                // [v37] 냄새 궤적 추적 — 시야를 잃어도 플레이어가 지나간 실제 경로를 따라간다
+                // (골목·벽 뒤 은신 시 '다 잊어버림' 해소). 궤적 끝에 도달하면 기존 수색으로 복귀.
+                // 궤적을 따라가는 동안 마지막 목격 좌표를 궤적 선두로 갱신해, 추적이 끝난 뒤
+                // 수색 폴백이 플레이어가 사라진 지점(궤적 끝)을 중심으로 돌게 한다.
+                if (!Ua.dead) {
+                  const tp37 = trailAim30(c);
+                  if (tp37) {
+                    c.tx = tp37.x, c.ty = tp37.y, t = !0;
+                    const nw37 = pT30[pT30.length - 1];
+                    nw37 && (c.lx = nw37.x, c.ly = nw37.y, c.lvx = 0, c.lvy = 0)
+                  }
+                }
                 const gb = go.level > 0 ? buildingAt(go.ax, go.ay) : null,
                   lb0 = buildingAt(c.lx, c.ly),
                   // [v30.3] 전파된 '용의자 건물'(25초 유효) — 동료가 목격한 건물이면 모두가 거기로 수색하러 모인다

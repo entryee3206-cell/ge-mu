@@ -8209,8 +8209,51 @@ body.touch #slots{bottom:198px}
     const s = r[t.pi],
       f = t.pi === r.length - 1,
       c = Math.hypot(s[0] - t.x, s[1] - t.y),
-      h = f && "civ" === t.kind ? o * l(c / 70, .3, 1) : o,
-      y = eo(t, s[0], s[1], h, n, i);
+      h = f && "civ" === t.kind ? o * l(c / 70, .3, 1) : o;
+    // [v37] 순수 추적 조향점 — 현재 위치를 경로에 투영한 뒤 그보다 L만큼 앞선 지점을 겨냥한다.
+    // 웨이포인트를 직접 겨냥하면 경로에서 옆으로 벗어났을 때(벽에 눌려 미끄러질 때) 겨냥각이
+    // 경로와 거의 수직이 되어 벽을 따라 세로로만 진동하고 못 빠져나온다(입구 접근 시 벽 비빔의
+    // 직접 원인). 앞선 지점을 겨냥하면 조향각이 경로 방향으로 기울어 자연히 복귀한다.
+    // 도착 판정(c)은 기존처럼 웨이포인트 기준을 유지한다.
+    let sx = s[0],
+      sy = s[1];
+    {
+      const L = 16 + .12 * Math.hypot(t.vx, t.vy);
+      let si = Math.max(0, t.pi - 1),
+        bt = 0,
+        bd = 1e18;
+      for (let i = Math.max(0, t.pi - 1); i < r.length - 1; i++) {
+        const ax = r[i][0],
+          ay = r[i][1],
+          dx = r[i + 1][0] - ax,
+          dy = r[i + 1][1] - ay,
+          l2 = dx * dx + dy * dy || 1;
+        let u = ((t.x - ax) * dx + (t.y - ay) * dy) / l2;
+        u = u < 0 ? 0 : u > 1 ? 1 : u;
+        const px = ax + dx * u,
+          py = ay + dy * u,
+          d = (t.x - px) * (t.x - px) + (t.y - py) * (t.y - py);
+        if (d < bd) bd = d, si = i, bt = u
+      }
+      let rem = L,
+        ci = si,
+        ct = bt;
+      for (; ci < r.length - 1;) {
+        const ax = r[ci][0],
+          ay = r[ci][1],
+          bx = r[ci + 1][0],
+          by = r[ci + 1][1],
+          sl = Math.hypot(bx - ax, by - ay) || 1,
+          sr = sl * (1 - ct);
+        if (sr >= rem) {
+          const u = ct + rem / sl;
+          sx = ax + (bx - ax) * u, sy = ay + (by - ay) * u;
+          break
+        }
+        rem -= sr, ci++, ct = 0, sx = bx, sy = by
+      }
+    }
+    const y = eo(t, sx, sy, h, n, i);
     // [v26] 끼임(stuck)을 '도착'으로 오판하는 버그 수정 — 기존엔 경로 어느 지점이든
     // 0.7초 이상 막히면 lo()/loTo()가 true를 반환해 호출부가 "도착했다"고 판단했다.
     // 경찰 respond는 멀리서 막히기만 해도 hunt로 넘어가고(가짜 진행), hunt는 수색 지점을
@@ -10896,6 +10939,56 @@ body.touch #slots{bottom:198px}
     return m
   }
 
+  // ===== [v37] 냄새 궤적(scent trail) — 경찰이 플레이어가 지나간 실제 경로를 따라간다 =====
+  // 사용자 보고: "골목에서 내가 어디로 갔는지 모른다. 벽 뒤로 숨으면 다 잊어버린다."
+  // 기존 경찰 수색은 '마지막 목격 좌표 + 목격 당시 속도'로 예측할 뿐, 플레이어가 실제로
+  // 꺾어 들어간 경로(특히 골목·건물 사이)를 몰라 코너를 돌면 곧바로 헤맸다.
+  //
+  //  - scentTick30: 플레이어가 살아서 이동 중이면 0.22초마다 위치를 궤적에 남긴다.
+  //    최대 90점·16초 유지(오래된 점은 버린다). 16초 이상 자리를 지키면 궤적이 사라져
+  //    '은신'이 성립한다(무한 추적 방지).
+  //  - trailAim30(c): 경찰 c가 아직 따라가지 않은 궤적 점 중 현재 위치에 가장 가까운 점을
+  //    찾아, 그보다 약간 앞선(2점) 점을 목표로 준다. 경찰은 시야를 잃어도 이 궤적을 따라
+  //    플레이어가 간 길을 그대로 밟는다.
+  //  - 궤적을 '본 시점'(c.trailT) 이후의 점만 따른다. 즉 목격/무전으로 위치를 아는 동안
+  //    남긴 궤적만 추적하므로, 한 번도 못 본 경찰이 전지적으로 따라오지 않는다.
+  //  호출 지점: src/90-update.js 플레이어 틱(woundTick 뒤), hunt 상태의 목표 선택.
+  const TRAIL_LIFE30 = 16,
+    TRAIL_MAX30 = 90;
+  let pT30 = [],
+    pT30T = -9;
+
+  function scentTick30(dt) {
+    if (Ua.dead || Ua.veh || Ua.sitting) return;
+    const sp = Math.hypot(Ua.vx, Ua.vy);
+    if (sp < 18 || tl - pT30T < .22) return;
+    pT30T = tl, pT30.push({
+      x: Ua.x,
+      y: Ua.y,
+      t: tl
+    });
+    pT30.length > TRAIL_MAX30 && pT30.splice(0, pT30.length - TRAIL_MAX30);
+    for (; pT30.length && tl - pT30[0].t > TRAIL_LIFE30;) pT30.shift()
+  }
+
+  function trailAim30(c) {
+    const n = pT30.length;
+    if (!n || null == c.trailT) return null;
+    if (tl - pT30[n - 1].t > TRAIL_LIFE30) return c.trailT = null;
+    let pi = -1,
+      pd = 1e18;
+    for (let i = 0; i < n; i++) {
+      const p = pT30[i];
+      if (p.t < c.trailT) continue;
+      const d = (p.x - c.x) * (p.x - c.x) + (p.y - c.y) * (p.y - c.y);
+      d < pd && (pd = d, pi = i)
+    }
+    // 궤적 끝(최신 점)까지 도달했으면 추적 종료 — 이후는 기존 수색(건물 훑기)에 맡긴다
+    if (pi < 0 || pi >= n - 1) return null;
+    return pT30[Math.min(n - 1, pi + 2)]
+  }
+  // ===== 냄새 궤적 끝 =================================================================
+
   // [v18] 문짝 1개 렌더: s=짝 길이, P=건물 유형 팔레트 (양문: 바깥쪽 힌지, 안쪽으로 개폐)
   function dleaf(s, P) {
     B.fillStyle = "rgba(0,0,0,.18)", f(B, 2, 2.6, s - 2, 6.4, 2.4), B.fill(), B.fillStyle = P.body, f(B, 0, -3.4, s, 6.8, 2.6), B.fill(), B.fillStyle = P.bodyHi, f(B, 1.4, -2.2, s - 2.8, 4.4, 1.8), B.fill(), B.fillStyle = "rgba(255,255,255,.45)", f(B, 1.4, -2.2, s - 2.8, 1.4, 1), B.fill(), P.trim && (B.strokeStyle = P.trim, B.lineWidth = .8, f(B, 3, -2.6, s - 6, 5.2, 1.6), B.stroke()), B.fillStyle = P.win, f(B, .58 * s, -2.4, .3 * s, 2.2, 1), B.fill(), B.fillStyle = P.winHi, f(B, .6 * s, -2.1, .11 * s, 1.6, .8), B.fill(), B.strokeStyle = "rgba(35,40,46,.55)", B.lineWidth = 1, f(B, .5, -2.9, s - 1, 5.8, 2.2), B.stroke(), B.fillStyle = "#3a4048", B.beginPath(), B.arc(2.2, 0, 1.7, 0, t), B.fill(), B.fillStyle = P.hd, f(B, s - 7.5, -2.6, 3.2, 5.2, 1.4), B.fill(), B.fillStyle = P.hdHi, f(B, s - 6.9, -2.2, 1.6, 4.4, .9), B.fill()
@@ -11212,6 +11305,7 @@ body.touch #slots{bottom:198px}
         const v = mt(Ua.x, Ua.y, -2);
         // [v27] 플레이어 부상 — 출혈 데칼 + 저체력 이동 감속/절뚝거림
         woundTick(Ua, t);
+        scentTick30(t);
         Ua.swim = v;
         const M = C.reduce((t, e) => t + (e.grabbing && !e.dead ? 1 : 0), 0),
           k = (m ? 212 : 150) * (1 - .22 * Math.min(1, Ua.rec)) * (Ua.reload >= 0 ? .88 : 1) * (v ? .4 : 1) * (Ua.guard ? .58 : 1) * (Ua.aiming ? .62 : 1) * (Ua.taserT > 0 ? .15 : 1) * (M > 0 ? .42 : 1) * (Ua._im || 1) * (Ua.stunT > 0 ? .12 : 1) * (Ua.jack ? 0 : 1) * (Ua.grab ? .55 : 1) * (Ua.drag ? .6 : 1),
@@ -12060,7 +12154,7 @@ body.touch #slots{bottom:198px}
             c.tx = t.x, c.ty = t.y
           }
           if (x) {
-            if (go.sinceSeen = 0, c.lx = Ua.x, c.ly = Ua.y, c.lostT = 0, c.lvx = Ua.vx, c.lvy = Ua.vy,
+            if (go.sinceSeen = 0, c.lx = Ua.x, c.ly = Ua.y, c.lostT = 0, c.lvx = Ua.vx, c.lvy = Ua.vy, c.trailT = tl,
             // [v36] 새 목격 = 추론 리셋 — 수색 예측이 진행형(거리 누적)이므로 목격 시마다
             // 수색 단계를 0으로 되돌려 다시 가까운 곳부터 추론한다
             c.searchN = 0,
@@ -12080,7 +12174,7 @@ body.touch #slots{bottom:198px}
                 // 듣고 추적에 합류한다('한 명만 아는' 문제 해소). 마지막 목격 '당시의' 속도도 공유.
                 const isHelp30 = "respond" === t.state || "hunt" === t.state || "arrest" === t.state
                   || "patrol" === t.state && go.level > 0 && s(t.x, t.y, Ua.x, Ua.y) < 81e4;
-                isHelp30 && (t.lx = Ua.x + 1.3 * Ua.vx + e(-70, 70), t.ly = Ua.y + 1.3 * Ua.vy + e(-70, 70), t.lvx = Ua.vx, t.lvy = Ua.vy, t.tx = t.lx, t.ty = t.ly, t.path = null, "patrol" === t.state && (t.state = "hunt"))
+                isHelp30 && (t.lx = Ua.x + 1.3 * Ua.vx + e(-70, 70), t.ly = Ua.y + 1.3 * Ua.vy + e(-70, 70), t.lvx = Ua.vx, t.lvy = Ua.vy, t.trailT = tl, t.tx = t.lx, t.ty = t.ly, t.path = null, "patrol" === t.state && (t.state = "hunt"))
               }
             }
           } else {
@@ -12477,6 +12571,18 @@ body.touch #slots{bottom:198px}
                 // 도착한 건물 문이 320px 안이면 그 건물을 수색 대상에 넣는다(5성 상점 미진입의
                 // 마지막 경로 차단).
                 let t = !1;
+                // [v37] 냄새 궤적 추적 — 시야를 잃어도 플레이어가 지나간 실제 경로를 따라간다
+                // (골목·벽 뒤 은신 시 '다 잊어버림' 해소). 궤적 끝에 도달하면 기존 수색으로 복귀.
+                // 궤적을 따라가는 동안 마지막 목격 좌표를 궤적 선두로 갱신해, 추적이 끝난 뒤
+                // 수색 폴백이 플레이어가 사라진 지점(궤적 끝)을 중심으로 돌게 한다.
+                if (!Ua.dead) {
+                  const tp37 = trailAim30(c);
+                  if (tp37) {
+                    c.tx = tp37.x, c.ty = tp37.y, t = !0;
+                    const nw37 = pT30[pT30.length - 1];
+                    nw37 && (c.lx = nw37.x, c.ly = nw37.y, c.lvx = 0, c.lvy = 0)
+                  }
+                }
                 const gb = go.level > 0 ? buildingAt(go.ax, go.ay) : null,
                   lb0 = buildingAt(c.lx, c.ly),
                   // [v30.3] 전파된 '용의자 건물'(25초 유효) — 동료가 목격한 건물이면 모두가 거기로 수색하러 모인다
@@ -13345,6 +13451,9 @@ body.touch #slots{bottom:198px}
     // [v34] 동물 검증용
     animals: () => AN,
     petCat: petCat30,
+    // [v37] 냄새 궤적 검증용
+    trail: () => pT30,
+    trailAim: trailAim30,
     buildingAt: buildingAt,
     canSee: canSee,
     sameSpace: sameSpace,

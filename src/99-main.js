@@ -49,6 +49,9 @@
     // [v34] 동물 검증용
     animals: () => AN,
     petCat: petCat30,
+    // [v37] 냄새 궤적 검증용
+    trail: () => pT30,
+    trailAim: trailAim30,
     buildingAt: buildingAt,
     canSee: canSee,
     sameSpace: sameSpace,

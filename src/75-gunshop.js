@@ -1196,8 +1196,51 @@
     const s = r[t.pi],
       f = t.pi === r.length - 1,
       c = Math.hypot(s[0] - t.x, s[1] - t.y),
-      h = f && "civ" === t.kind ? o * l(c / 70, .3, 1) : o,
-      y = eo(t, s[0], s[1], h, n, i);
+      h = f && "civ" === t.kind ? o * l(c / 70, .3, 1) : o;
+    // [v37] 순수 추적 조향점 — 현재 위치를 경로에 투영한 뒤 그보다 L만큼 앞선 지점을 겨냥한다.
+    // 웨이포인트를 직접 겨냥하면 경로에서 옆으로 벗어났을 때(벽에 눌려 미끄러질 때) 겨냥각이
+    // 경로와 거의 수직이 되어 벽을 따라 세로로만 진동하고 못 빠져나온다(입구 접근 시 벽 비빔의
+    // 직접 원인). 앞선 지점을 겨냥하면 조향각이 경로 방향으로 기울어 자연히 복귀한다.
+    // 도착 판정(c)은 기존처럼 웨이포인트 기준을 유지한다.
+    let sx = s[0],
+      sy = s[1];
+    {
+      const L = 16 + .12 * Math.hypot(t.vx, t.vy);
+      let si = Math.max(0, t.pi - 1),
+        bt = 0,
+        bd = 1e18;
+      for (let i = Math.max(0, t.pi - 1); i < r.length - 1; i++) {
+        const ax = r[i][0],
+          ay = r[i][1],
+          dx = r[i + 1][0] - ax,
+          dy = r[i + 1][1] - ay,
+          l2 = dx * dx + dy * dy || 1;
+        let u = ((t.x - ax) * dx + (t.y - ay) * dy) / l2;
+        u = u < 0 ? 0 : u > 1 ? 1 : u;
+        const px = ax + dx * u,
+          py = ay + dy * u,
+          d = (t.x - px) * (t.x - px) + (t.y - py) * (t.y - py);
+        if (d < bd) bd = d, si = i, bt = u
+      }
+      let rem = L,
+        ci = si,
+        ct = bt;
+      for (; ci < r.length - 1;) {
+        const ax = r[ci][0],
+          ay = r[ci][1],
+          bx = r[ci + 1][0],
+          by = r[ci + 1][1],
+          sl = Math.hypot(bx - ax, by - ay) || 1,
+          sr = sl * (1 - ct);
+        if (sr >= rem) {
+          const u = ct + rem / sl;
+          sx = ax + (bx - ax) * u, sy = ay + (by - ay) * u;
+          break
+        }
+        rem -= sr, ci++, ct = 0, sx = bx, sy = by
+      }
+    }
+    const y = eo(t, sx, sy, h, n, i);
     // [v26] 끼임(stuck)을 '도착'으로 오판하는 버그 수정 — 기존엔 경로 어느 지점이든
     // 0.7초 이상 막히면 lo()/loTo()가 true를 반환해 호출부가 "도착했다"고 판단했다.
     // 경찰 respond는 멀리서 막히기만 해도 hunt로 넘어가고(가짜 진행), hunt는 수색 지점을

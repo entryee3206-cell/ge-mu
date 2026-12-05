@@ -70,7 +70,7 @@ function makeEl(id = "") {
   return t;
 }
 
-function load() {
+function load(seed) {
   const html = fs.readFileSync("/workspaces/ge-mu/city-sandbox-v30.html", "utf8");
   const bundle = html.match(/<script>\(\(\) => \{([\s\S]*)\}\)\(\);<\/script>/)[1];
   let sim = 0;
@@ -98,6 +98,10 @@ function load() {
   };
   sb.window = sb; sb.self = sb;
   vm.createContext(sb);
+  if (seed !== undefined) {
+    // 컨텍스트 내부에서 Math.random을 시드 PRNG로 교체(결정적 재현)
+    vm.runInContext(`(()=>{let s=${seed >>> 0};Math.random=()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296}})()`, sb);
+  }
   new vm.Script(bundle, { filename: "b.js" }).runInContext(sb);
 
   let feCount = 0; const feMsgs = [];
