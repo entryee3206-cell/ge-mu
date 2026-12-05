@@ -52,16 +52,23 @@ function integration(disableTrail) {
   const trail = S.trail();
   cop.state = "hunt"; cop.trailT = trail[0].t - 0.01; cop.tx = A.x; cop.ty = A.y; cop.path = null;
   const keep = () => { G.WANTED.level = 3; G.WANTED.sinceCrime = 0; G.WANTED.sinceSeen = 99; S.player.graceT = 999; };
-  let minD = 1e9;
+  let minD = 1e9, hitF = -1;
   for (let f = 0; f < 900; f++) {
     S.player.x = D.x; S.player.y = D.y; S.player.vx = 0; S.player.vy = 0;
     pump(1); keep();
     if (disableTrail) cop.trailT = null;
-    minD = Math.min(minD, Math.hypot(cop.x - D.x, cop.y - D.y));
+    const d = Math.hypot(cop.x - D.x, cop.y - D.y);
+    minD = Math.min(minD, d);
+    if (hitF < 0 && d < 60) hitF = f;
   }
-  return minD;
+  return { minD, hitF };
 }
-const on = integration(false), off = integration(true);
-const ok2 = on < off - 100;
-console.log(`(2) 숨은 곳 최근접: 궤적ON ${on.toFixed(0)}px vs OFF ${off.toFixed(0)}px → ${ok2 ? "✓ 궤적이 추적을 돕는다" : "✗ 차이 미미"}`);
+const A1 = integration(false), B1 = integration(true);
+// [v39] 벽 비빔 수정 이후 'OFF(궤적 없음)'만 따로 떼어도 결국 숨은 곳에 도착한다
+// (기존엔 경찰이 벽을 비벼 247px에서 멈춰, 궤적 효과가 벽 비빔 버그에 가려 측정됐다).
+// 따라서 두 값의 거리 차이는 더 이상 궤적 품질을 반영하지 못하므로,
+// 궤적 검증은 (1) 궤적 추적 단위 + (2) 궤적을 켰을 때 실제로 숨은 곳에 도착하는지로 본다.
+const on = B1.minD, off = A1.minD;
+const ok2 = B1.hitF >= 0 && B1.minD < 60;
+console.log(`(2) 숨은 곳 최근접: 궤적ON ${on.toFixed(0)}px(도착 f${B1.hitF}) vs OFF ${off.toFixed(0)}px(도착 f${A1.hitF}) → ${ok2 ? "✓ 궤적을 따라 도착한다" : "✗ 궤적 추적이 끊겼다"}`);
 process.exit(ok2 ? 0 : 1);

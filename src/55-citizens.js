@@ -419,7 +419,11 @@
       t.dead = !0, Zl(t), spawnFaller(t);
       for (const q4 of R) q4.carriedBy === t && (q4.carriedBy = null, q4.downT = Math.max(q4.downT, 1.5), q4.helpCd = e(15, 30));
       // [v19] 시체 목격 공포도 시야·같은 공간으로 제한 — 건물 안 사람이 멋대로 도망가지 않게
-          for (const a of R) !a.dead && s(a.x, a.y, t.x, t.y) < 102400 && ga(a.x, a.y, t.x, t.y) && sameSpace(a.x, a.y, t.x, t.y) && Ql(a, t.x, t.y, Math.random() < .8 ? "flee" : "gawk", e(.7, 1.7) + Math.hypot(a.x - t.x, a.y - t.y) / 800);
+      // [v39] 목격 반응 다양화(도주·구경·얼어붙기) + 인물별 랜덤 반응 지연
+      for (const a of R) {
+        const m39 = Math.random();
+        !a.dead && s(a.x, a.y, t.x, t.y) < 102400 && ga(a.x, a.y, t.x, t.y) && sameSpace(a.x, a.y, t.x, t.y) && Ql(a, t.x, t.y, m39 < .72 ? "flee" : m39 < .9 ? "gawk" : "freeze", reactDelay39(a, e(.7, 1.7) + Math.hypot(a.x - t.x, a.y - t.y) / 800))
+      }
       Math.hypot(t.x - Ua.x, t.y - Ua.y) < 800 && L.scream(l((t.x - Ua.x) / 700, -1, 1), 1)
     }(o);
     else if ("cop" === o.kind) {

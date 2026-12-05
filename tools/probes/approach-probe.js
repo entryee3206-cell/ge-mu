@@ -2,7 +2,8 @@
 // 사용자 보고: "입구로 가야 하는데 밖에서 벽을 비빈다" 회귀 계측.
 // 시나리오: 플레이어를 무기상점 내부에 두고 heat(별3.4) → 개활지에서 경찰 출동.
 const { load } = require("/workspaces/ge-mu/tools/probes/harness");
-const { S, G, pump } = load(1234);
+const SEED = parseInt(process.argv[2] || "1234", 10);
+const { S, G, pump, feCount, feMsgs } = load(SEED);
 pump(30);
 
 const DOOR = { x: 1705, y: 831 };   // 무기상점 문 바깥 접근점
@@ -37,6 +38,9 @@ for (const [x, y] of starts) {
 
 const stat = cops.map(c => ({ c, rub: 0, move: 0, arrived: false, entered: false, minDoor: 1e9, pathSum: 0, px: c.x, py: c.y, traj: [] }));
 for (let f = 0; f < 1400; f++) {
+  // 플레이어 무적 — 매장 주인에게 사망하면 게임이 재시작되면서 경찰 개체가 교체돼
+  // 측정이 무의미해진다(계측 편향의 주원인). 양쪽 빌드 모두 같은 규칙을 적용한다.
+  S.player.dead = false, S.player.hp = S.player.maxHp, S.player.downT = 0;
   pump(1);
   for (const s of stat) {
     const c = s.c;
@@ -60,4 +64,5 @@ for (const s of stat) {
 }
 const bad = stat.filter(s => !s.arrived || s.rub / Math.max(1, s.move) > 0.18);
 console.log(bad.length ? `✗ ${bad.length}/${stat.length} 문제` : `✓ ${stat.length}/${stat.length} 도착·비빔 정상`);
+console.log(`seed=${SEED} 프레임 오류=${feCount()}${feCount() ? " — " + feMsgs().slice(0, 3).join(" | ") : ""}`);
 process.exit(bad.length ? 1 : 0);

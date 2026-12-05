@@ -3820,8 +3820,12 @@ body.touch #slots{bottom:198px}
     }
     // [v27b] 상체 자세 — 부상자는 절뚝거림 위상으로 몸이 크게 기울고, 중상은 허리가 굽은 채 전방으로 무게가 쏠린다
     // [v29] 상체 — 부상 다리가 딛는 위상에서 크게 기울고 아래로 가라앉는다(비대칭 절뚝임)
+    // [v39] 부상 신규 모션 ①피격 흠칫 ②경련·주저앉음 — 상체를 움찔하거나 쿵 내려앉힌다
+    const fx39 = injPose39(e),
+      // [v39] 사람/시체를 끌 때는 상체가 앞으로 기울어 '당기는' 실루엣을 만든다
+      lean39 = (e.drag ? 3.2 : 0) + (e.grab ? 2.2 : 0);
     const limpPh = (e.limpP || 0) * (2 === il ? 1.35 : 1);
-    B.save(), B.translate(e.x + W + b * a + g * A, e.y + I + m * a + p * A + (il ? Math.abs(Math.sin(limpPh)) * (2 === il ? 1.5 : .8) + (2 === il ? Math.sin(tl * 5.2) * .7 : 0) : 0)), B.rotate(e.tAng + k + (il ? Math.sin(limpPh - .6) * (2 === il ? .3 : .2) + .06 * il : 0)), B.scale(a * w * (il ? 1 - .04 * il : 1), a * w), il && B.translate(1.6 * il, 0);
+    B.save(), B.translate(e.x + W + b * a + g * A, e.y + I + m * a + p * A + (il ? Math.abs(Math.sin(limpPh)) * (2 === il ? 1.5 : .8) + (2 === il ? Math.sin(tl * 5.2) * .7 : 0) : 0) + fx39.dy), B.rotate(e.tAng + k + fx39.rot + (il ? Math.sin(limpPh - .6) * (2 === il ? .3 : .2) + .06 * il : 0)), lean39 && B.translate(lean39, 0), B.scale(a * w * (il ? 1 - .04 * il : 1), a * w), il && B.translate(1.6 * il, 0);
     const H = 1 - .04 * h;
     B.save(), B.scale(H, H * (1 + .008 * Math.sin(2.1 * tl) * (1 - .6 * h))), x.bag && (B.fillStyle = x.bagCol || "#58684c", f(B, -11.4 - C, -7.4, 6.8, 14.8, 2.4), B.fill(), B.fillStyle = x.bagEdge || "#434f38", f(B, -11.4 - C, -7.4, 1.8, 14.8, .9), B.fill()), B.fillStyle = x.uni, f(B, -5.1 - C, -10.3, 10.2, 20.6, 5.1), B.fill(), B.save(), f(B, -5.1 - C, -10.3, 10.2, 20.6, 5.1), B.clip(), B.fillStyle = "rgba(0,0,0,0.16)", B.fillRect(-8, -11, 3, 22), x.trim && (B.fillStyle = x.trim, B.fillRect(-6, -10.3, 13, 2), B.fillRect(-6, 8.3, 13, 2)), B.restore(), x.jk && (B.fillStyle = x.jk, f(B, -6.1 - C, -11.3, 12.2, 22.6, 5.8), B.fill(), B.save(), f(B, -6.1 - C, -11.3, 12.2, 22.6, 5.8), B.clip(), B.fillStyle = "rgba(0,0,0,0.2)", B.fillRect(-9, -12, 3.2, 24), B.restore(), B.fillStyle = x.uni, f(B, .7, -5.2, 4.6, 10.4, 2), B.fill(), B.fillStyle = Je(x.jk, .75), B.fillRect(-.4, -5.2, 1.3, 10.4), B.fillRect(5.1, -5.2, 1.3, 10.4)), x.apron && (B.fillStyle = "#cdb894", f(B, .9, -7.4, 4, 14.8, 1.8), B.fill(), B.fillStyle = "rgba(0,0,0,0.12)", B.fillRect(.9, -7.4, 4, 1.6)), x.sbag && (B.strokeStyle = Je(x.sbagCol, .8), B.lineWidth = 1.6, B.beginPath(), B.moveTo(-4.4, -8.6), B.lineTo(2.6, 7.4), B.stroke(), B.fillStyle = x.sbagCol, f(B, 1.6, 6.4, 7.2, 9.8, 2.2), B.fill(), B.fillStyle = "rgba(0,0,0,0.18)", f(B, 1.6, 6.4, 7.2, 2.4, 1.4), B.fill()), il && (() => {
         // [v27b] 오혈 — 옷에 묻은 피 자국. 경상 1개, 중상은 큰 자국+흘러내림 줄무늬. NPC별 고정 시드로 위치 유지
@@ -3842,6 +3846,10 @@ body.touch #slots{bottom:198px}
       N = O + e.kick - .38 * R + V;
     let $, _, U = 0,
       Z = null;
+    // [v39] 붙잡기(제압)·실기·이송 중 — 자연 팔 스윙(aa) 대신 IK 팔(la)을 쓰도록 강제한다.
+    // 기존엔 이 게이트가 없어 손이 비어 있는 플레이어가 사람/시체를 끌어도 팔이
+    // 평소처럼 흔들려 '당기는 팔'이 화면에 나타나지 않았다.
+    const hd39 = !L && holdArms39(e);
     if ("gun" === F) {
       $ = Ze(j + .6, 1.2, N), $[0] += q[0], $[1] += q[1] + G, _ = Ze(j + 2.4, -2.2, N), _[0] += q[0], _[1] += q[1] + G;
       {
@@ -3953,14 +3961,31 @@ body.touch #slots{bottom:198px}
             hy30 = py32 - e.y - (I + m * a + p * A),
             lx30 = (hx30 * Math.cos(th30) + hy30 * Math.sin(th30)) / a,
             ly30 = (-hx30 * Math.sin(th30) + hy30 * Math.cos(th30)) / a;
-          _ = [lx30 * dep32 + 2.4, ly30 * dep32 + 1.5], $ = [lx30 * dep32 - 2.4, ly30 * dep32 - 1.5]
+          // [v39] 제압·실기·시체 끌기의 '당기는 팔' — 양팔이 교대로 뒤로 끌어당긴다
+          const pull39 = armPull39(e, lx30, ly30, dep32);
+          _ = pull39[0], $ = pull39[1]
         }
       }
+      // [v39] 환자 이송 대원 — 들것 손잡이를 잡고 있는 팔(#6)
+      if (hd39 && e !== Ua) {
+        const hld39 = stretcherHold39(e);
+        if (hld39) {
+          const lft39 = reachLocal39(e, k, W + b * a + g * A, I + m * a + p * A, a, hld39.l[0], hld39.l[1]),
+            rgt39 = reachLocal39(e, k, W + b * a + g * A, I + m * a + p * A, a, hld39.r[0], hld39.r[1]);
+          _ = lft39, $ = rgt39
+        }
+      }
+    }
+    // [v39] 피격 흠칫·경련 — 팔을 움찔 움켜쥐고, 경련 시 바깥으로 흐트린다
+    if (fx39.fl > 0 || fx39.sp > 0) {
+      const g39 = 1 - .3 * fx39.fl;
+      _ = [_[0] * g39 - 1.6 * fx39.sp, _[1] * g39 + 3.6 * fx39.sp], $ = [$[0] * g39 - 1.6 * fx39.sp, $[1] * g39 - 3.6 * fx39.sp]
     }
     const X = -.5 - .6 * C;
     B._skin = x.skin, B.fillStyle = x.uni;
     // [v27b] 부상자는 팔 자연 스윙(Y) 대신 IK 팔을 쓴다 — 감싸는 손이 보이도록
-    const Y = "none" === F && e.punchT < 0 && !K && !Ye[e.state] && !E && !(il && !L),
+    // [v39] hd39(붙잡기·실기·이송)도 같은 이유로 IK 팔을 쓴다
+    const Y = "none" === F && e.punchT < 0 && !K && !Ye[e.state] && !E && !(il && !L) && !hd39,
       J = Y ? l((s - .04) / .4, 0, 1) : 1;
     let Q, tt;
     if (void 0 === e.relaxVis && (e.relaxVis = J), e.relaxVis += (J - e.relaxVis) * Math.min(1, ta * (J > e.relaxVis ? 8 : 2.6)), Y) {
@@ -4021,16 +4046,21 @@ body.touch #slots{bottom:198px}
     B.restore(), B.restore()
   }
 
-  function sa(e, a, l, o, n, i, r, s, c) {
+  function sa(e, a, l, o, n, i, r, s, c, fl) {
     const h = void 0 === i ? .5 : i,
       y = void 0 === c ? h < .5 ? 0 : 1 : c,
-      d = 1 !== y;
+      d = 1 !== y && 5 !== y;
     let x = .5 + 7.3 * h % 1 * .9,
       g = .5 + 13.7 * h % 1 * .9,
       p = .08 + 5.1 * h % 1 * .22,
       u = .35 * (3.3 * h % 1 - .5),
       b = !1;
-    2 === y && (p *= 2.1, u += .5, x *= .4, g *= .35), 3 === y && (b = !0, g = .12, p *= .7, u += .12), B.save(), B.globalAlpha = r, B.translate(e, a), B.rotate(l), B.scale(.78 * n, .78 * n), B.fillStyle = "rgba(0,0,0,0.16)", B.beginPath(), B.ellipse(-1, .5, 24, 13.5, 0, 0, t), B.fill();
+    2 === y && (p *= 2.1, u += .5, x *= .4, g *= .35), 3 === y && (b = !0, g = .12, p *= .7, u += .12),
+    // [v39] 시체 포즈 2종 추가(#3) — 4: 옆으로 뒤튼 자세(다리 옆으로 몰고 한 팔은 가슴 위로)
+    //                              5: 뻗쳐 쓰러진 자세(사지가 벌어진 얼굴 보기 자세)
+    4 === y && (u += 1.15, p *= .35, x = 1.05, g = .45, b = !0),
+    5 === y && (p *= 1.5, u -= .35, x = 1.22, g = 1.2),
+    B.save(), B.globalAlpha = r, B.translate(e, a), B.rotate(l), B.scale(.78 * n, .78 * n), B.fillStyle = "rgba(0,0,0,0.16)", B.beginPath(), B.ellipse(-1, .5, 24, 13.5, 0, 0, t), B.fill();
     const m = o.pant || o.uni;
     for (const t of [-1, 1]) {
       // [v30.1] 다리 기저각 클램프 — 포즈2(큰 다리 벌림)에서 각도가 2π 쪽으로 넘가며
@@ -4053,6 +4083,10 @@ body.touch #slots{bottom:198px}
       if (b && e > 0) {
         n = [2.5, 5.2], i = [-2.5, -.5];
         var v = Math.atan2(i[1] - n[1], i[0] - n[0])
+      } else if (fl && fl.drag && e < 0) {
+        // [v39] 끌리는 팔(#8) — 플레이어가 있는 쪽(-y)으로 팔이 쭉 뻗어 소매를 잡힌다
+        n = [5.5, 10.5 * e - 4.5], i = [3.2, 10.5 * e - 11.5];
+        v = Math.atan2(i[1] - n[1], i[0] - n[0])
       } else {
         const t = e * (Math.PI / 2 - .15 + .55 * (a - .9)) + 0 * (e > 0 ? .3 : -.3);
         n = [l[0] + 9.5 * Math.cos(t) + 1.5 * (a - .9), l[1] + 9.5 * Math.sin(t)], v = t + e * (.35 + (11.1 * h + (e > 0 ? 0 : .5)) % 1 * .5), i = [n[0] + 8.5 * Math.cos(v), n[1] + 8.5 * Math.sin(v)]
@@ -4061,26 +4095,42 @@ body.touch #slots{bottom:198px}
     }
     B.fillStyle = o.uni, B.beginPath(), B.moveTo(10, -11.5), B.quadraticCurveTo(12, 0, 10, 11.5), B.lineTo(-6, 8.6), B.quadraticCurveTo(-9, 0, -6, -8.6), B.closePath(), B.fill(), B.fillStyle = "rgba(0,0,0,0.12)", B.fillRect(-8, -9, 4, 18), o.trim && (B.fillStyle = o.trim, B.fillRect(7.6, -11, 2.2, 22)), B.save(), B.translate(16.5, 0), B.scale(.72, .72), B.fillStyle = o.skin;
     for (const e of [-1, 1]) B.beginPath(), B.ellipse(-1, 7.8 * e, 1.6, 2.2, 0, 0, t), B.fill();
-    B.beginPath(), B.ellipse(0, 0, 9, 8.2, 0, 0, t), B.fill(), B.fillStyle = o.hair, d ? (B.beginPath(), B.ellipse(-1.6, 0, 8, 8.4, 0, .62 * Math.PI, 1.38 * Math.PI, !0), B.closePath(), B.fill(), B.beginPath(), B.ellipse(-1.2, 0, 8.4, 8.6, 0, .5 * Math.PI, 1.5 * Math.PI), B.fill()) : (B.beginPath(), B.ellipse(0, 0, 9.2, 8.4, 0, 0, t), B.fill()), d && (B.fillStyle = "rgba(30,20,16,0.7)", B.beginPath(), B.arc(3.6, -2.8, .9, 0, t), B.arc(3.6, 2.8, .9, 0, t), B.fill()), "cap" !== o.hat && "helmet" !== o.hat || (B.fillStyle = "helmet" === o.hat ? "#191c22" : o.hatCol || "#2a3d66", B.beginPath(), B.ellipse(-.6, 0, 8.8, 8.4, 0, .55 * Math.PI, 1.45 * Math.PI, !0), B.closePath(), B.fill(), B.beginPath(), B.ellipse(-.6, 0, 9.4, 8.8, 0, 0, t), B.fill()), B.restore(), B.restore(), B.globalAlpha = 1
+    B.beginPath(), B.ellipse(0, 0, 9, 8.2, 0, 0, t), B.fill(), B.fillStyle = o.hair, d ? (B.beginPath(), B.ellipse(-1.6, 0, 8, 8.4, 0, .62 * Math.PI, 1.38 * Math.PI, !0), B.closePath(), B.fill(), B.beginPath(), B.ellipse(-1.2, 0, 8.4, 8.6, 0, .5 * Math.PI, 1.5 * Math.PI), B.fill()) : (B.beginPath(), B.ellipse(0, 0, 9.2, 8.4, 0, 0, t), B.fill()), d && (B.fillStyle = "rgba(30,20,16,0.7)", B.beginPath(), B.arc(3.6, -2.8, .9, 0, t), B.arc(3.6, 2.8, .9, 0, t), B.fill()), "cap" !== o.hat && "helmet" !== o.hat || (B.fillStyle = "helmet" === o.hat ? "#191c22" : o.hatCol || "#2a3d66", B.beginPath(), B.ellipse(-.6, 0, 8.8, 8.4, 0, .55 * Math.PI, 1.45 * Math.PI, !0), B.closePath(), B.fill(), B.beginPath(), B.ellipse(-.6, 0, 9.4, 8.8, 0, 0, t), B.fill()), B.restore(),
+    // [v39] 시체 정교화(#3) — 옷에 묻은 피·상처 자국. fa()가 건넨 blood 플래그가 있을 때만 그린다
+    fl && fl.blood > 0 ? (B.fillStyle = "rgba(96,18,14," + (.6 * fl.blood).toFixed(3) + ")", B.beginPath(), B.ellipse(1.4 + (h - .5) * 7, -2.6 + (h - .5) * 7, 3.4 * fl.blood, 2.3 * fl.blood, h * 3, 0, t), B.fill(), B.beginPath(), B.ellipse(6.6, 5.4, 2.1 * fl.blood, 1.5 * fl.blood, .6, 0, t), B.fill(), B.beginPath(), B.ellipse(13.4, -3.6, 2.5 * fl.blood, 1.7 * fl.blood, -.4, 0, t), B.fill(), B.fillStyle = "rgba(24,18,18,.55)", B.fillRect(-2.4, -.8, 5.6, 1.3)) : 0,
+    B.restore(), B.globalAlpha = 1
   }
 
-  function fa(t) {
-    const e = t.t > 17 ? Math.max(0, 1 - (t.t - 17) / 3) : 1;
+  // [v39] 인자명을 c39로 바꿨다 — 기존엔 인자 t가 상수 t(2π)를 가려
+  // B.ellipse(..., 0, 0, t)의 endAngle에 시체 객체가 들어가 NaN이 되어
+  // 핏 웅덩이가 전혀 그려지지 않았다(시체 퀄리티 개선의 핵심 결함 #3).
+  function fa(c39) {
+    const e = c39.t > 17 ? Math.max(0, 1 - (c39.t - 17) / 3) : 1;
     if (e <= 0) return;
     // [v29] 시체 정교화(#11) — 자국 혈흔 웅덩이(2.6초 성장)·위성 혈점·시체마다 다른 방향
-    const gp = Math.min(1, t.t / 2.6);
+    const gp = Math.min(1, c39.t / 2.6);
     if (gp > .05) {
-      const wob = 8.5 + 9.5 * gp, sk = t.seed;
-      B.save(), B.translate(t.x, t.y), B.rotate(t.ang + (sk - .5) * .5);
+      const wob = 8.5 + 9.5 * gp, sk = c39.seed;
+      B.save(), B.translate(c39.x, c39.y), B.rotate(c39.ang + (sk - .5) * .5);
+      // [v39] 웅덩이 가장자리를 겹친 타원으로 — 둥글기만 하던 형태를 거칠게 만든다
       B.fillStyle = "rgba(110,20,14," + (.42 * gp * e).toFixed(3) + ")", B.beginPath(), B.ellipse(1.5 + (sk - .5) * 5, (sk - .5) * 6, wob, wob * .62, 0, 0, t), B.fill();
+      B.fillStyle = "rgba(104,18,13," + (.3 * gp * e).toFixed(3) + ")", B.beginPath(), B.ellipse(-wob * .5 + (sk - .5) * 7, wob * .3 + (sk - .5) * 4, wob * .74, wob * .5, .7, 0, t), B.fill();
+      // [v39] 쓰러진 방향으로 번진 자국 — 시체가 쓰러지며 흘린 자국의 방향감
+      B.fillStyle = "rgba(88,14,10," + (.3 * gp * e).toFixed(3) + ")", B.beginPath(), B.ellipse(-wob * 1.2, (sk - .5) * 9, wob * .95, wob * .34, .3 + (sk - .5) * .5, 0, t), B.fill();
       B.fillStyle = "rgba(88,14,10," + (.34 * gp * e).toFixed(3) + ")", B.beginPath(), B.ellipse(-wob * .45, (sk - .5) * 9, wob * .5, wob * .3, .5, 0, t), B.fill();
       for (let bi = 0; bi < 3; bi++) {
         const ba = sk * 9.7 + bi * 2.1, br = 1.3 + (bi * sk % 1) * 1.8;
         B.fillStyle = "rgba(96,16,12," + (.3 * gp * e).toFixed(3) + ")", B.beginPath(), B.ellipse(Math.cos(ba) * (wob + 5), Math.sin(ba) * (wob * .6 + 4), br * 1.5, br, ba, 0, t), B.fill()
       }
+      // [v39] 갓 흘린 신선한 방울 — 직후 몇 초 동안만 반짝 빛나는 듯하게
+      if (c39.t < 7) {
+        const fr = Math.max(0, 1 - c39.t / 7);
+        B.fillStyle = "rgba(150,34,26," + (.5 * fr * e).toFixed(3) + ")";
+        for (let bi = 0; bi < 2; bi++) B.beginPath(), B.ellipse(4 + bi * 6 - sk * 5, -4 + bi * 7, 1.6 + bi * .7, 1.1 + bi * .4, .4, 0, t), B.fill()
+      }
       B.restore()
     }
-    sa(t.x, t.y, t.ang, t.pal, t.cs || .68, t.seed, e, t.cop, t.pose)
+    sa(c39.x, c39.y, c39.ang, c39.pal, c39.cs || .68, c39.seed, e, c39.cop, c39.pose, corpseFlags39(c39))
   }
 
   // [v29] 쓰러짐 전용 모션(#12) — 죽음 즉시 시체가 아니라 서 있는 몸이 무너지는
@@ -4100,7 +4150,8 @@ body.touch #slots{bottom:198px}
       t: 0,
       seed: t.seed,
       cop: "cop" === t.kind,
-      pose: a(0, 3)
+      // [v39] 시체 외형 다양화(#3) — 포즈 6종(0~5)
+      pose: a(0, 5)
     })
   }
   function drawFall(e2) {
@@ -5138,7 +5189,11 @@ body.touch #slots{bottom:198px}
       t.dead = !0, Zl(t), spawnFaller(t);
       for (const q4 of R) q4.carriedBy === t && (q4.carriedBy = null, q4.downT = Math.max(q4.downT, 1.5), q4.helpCd = e(15, 30));
       // [v19] 시체 목격 공포도 시야·같은 공간으로 제한 — 건물 안 사람이 멋대로 도망가지 않게
-          for (const a of R) !a.dead && s(a.x, a.y, t.x, t.y) < 102400 && ga(a.x, a.y, t.x, t.y) && sameSpace(a.x, a.y, t.x, t.y) && Ql(a, t.x, t.y, Math.random() < .8 ? "flee" : "gawk", e(.7, 1.7) + Math.hypot(a.x - t.x, a.y - t.y) / 800);
+      // [v39] 목격 반응 다양화(도주·구경·얼어붙기) + 인물별 랜덤 반응 지연
+      for (const a of R) {
+        const m39 = Math.random();
+        !a.dead && s(a.x, a.y, t.x, t.y) < 102400 && ga(a.x, a.y, t.x, t.y) && sameSpace(a.x, a.y, t.x, t.y) && Ql(a, t.x, t.y, m39 < .72 ? "flee" : m39 < .9 ? "gawk" : "freeze", reactDelay39(a, e(.7, 1.7) + Math.hypot(a.x - t.x, a.y - t.y) / 800))
+      }
       Math.hypot(t.x - Ua.x, t.y - Ua.y) < 800 && L.scream(l((t.x - Ua.x) / 700, -1, 1), 1)
     }(o);
     else if ("cop" === o.kind) {
@@ -6360,7 +6415,7 @@ body.touch #slots{bottom:198px}
         ci >= 0 && w.splice(ci, 1);
         const c = Ua.drag.c;
         car.trunk.push({ type: "body", pal: c.pal, cs: c.cs, seed: c.seed, cop: c.cop, pose: c.pose })
-      } else Ua.drag.p && (Ua.drag.p.dead = !0, Ua.drag.p.held30 = !1, car.trunk.push({ type: "body", pal: Ua.drag.p.pal, cs: Ua.drag.p.cs, seed: Ua.drag.p.seed || Math.random(), cop: "cop" === Ua.drag.p.kind, pose: a(0, 3) }));
+      } else Ua.drag.p && (Ua.drag.p.dead = !0, Ua.drag.p.held30 = !1, car.trunk.push({ type: "body", pal: Ua.drag.p.pal, cs: Ua.drag.p.cs, seed: Ua.drag.p.seed || Math.random(), cop: "cop" === Ua.drag.p.kind, pose: a(0, 5) }));
       Ua.drag = null, Ml("트렁크에 넣었다 — 문 단단히 닫자")
     }
     renderTrunk30()
@@ -7926,6 +7981,10 @@ body.touch #slots{bottom:198px}
       case "resist":
         Va(t);
         break;
+      case "join":
+        // [v39] 같이 싸우기 — 근처 혼전에 합류하거나 용감하게 달려든다
+        joinFight39(t, l, o);
+        break;
       default:
         t.state = "wander", Vl(t, !0)
     }
@@ -7978,14 +8037,27 @@ body.touch #slots{bottom:198px}
     // 교전(engage) 경찰은 strafe 전환으로 순수 이동이 작아질 수 있어 자체 복구 로직(stuckT)을 쓴다
     if ("cop" === t.kind && "engage" === t.state) return;
     if (oCmd < 30) { t.rubT = 0, t.rubCmd = 0; return }
-    if (!t.rubT || t.rubT <= 0) { t.rubT = 1.2, t.rubX = t.x, t.rubY = t.y, t.rubCmd = 0; return }
+    if (!t.rubT || t.rubT <= 0) {
+      t.rubT = 1.2, t.rubX = t.x, t.rubY = t.y, t.rubCmd = 0;
+      // [v39] 창 시작 시점의 목표·목표까지 거리 — '목표 접근 진행량' 판정용
+      t.rubTX = t.tx, t.rubTY = t.ty;
+      t.rubD = isFinite(t.tx) && isFinite(t.ty) ? Math.hypot(t.tx - t.x, t.ty - t.y) : -1;
+      return
+    }
     t.rubT -= n, t.rubCmd += oCmd * n;
     if (t.rubT > 0) return;
     const net = Math.hypot(t.x - t.rubX, t.y - t.rubY),
       cmd = t.rubCmd;
+    // [v39] 목표 접근 진행량 — 몸은 움직이는데 목표까지의 거리가 줄지 않으면 벽을 타고
+    // 미끄러지고 있는 것이다. 기존 판정은 '순수 이동량'만 봐서 미끄럼을 정상 이동으로
+    // 오판했고(계측: 벽 미끄럼 21초간 stuckT=0.00) stuckT가 매 프레임 0으로 리셋되어
+    // 언스틱·구출 사다리가 전부 무용했다. 목표가 창 중간에 크게 바뀌면 판정을 건너뛴다.
+    const moved = t.rubD < 0 || !isFinite(t.tx) || !isFinite(t.ty) || Math.hypot(t.tx - t.rubTX, t.ty - t.rubTY) > 80,
+      pg = moved ? 1e9 : t.rubD - Math.hypot(t.tx - t.x, t.ty - t.y);
     t.rubT = 1.2, t.rubX = t.x, t.rubY = t.y, t.rubCmd = 0;
     // 1.2초 동안 명령 이동량이 충분했는데(60px+) 순수 이동이 26px 미만이면 뭔가에 막혀 있는 것
-    if (cmd > 60 && net < 26) {
+    // [v39] 또는 경찰이 명령량의 25% 이상을 실제로 움직였는데 목표 접근이 거의 없으면(벽 타기 미끄럼)
+    if ((cmd > 60 && net < 26) || ("cop" === t.kind && cmd > 90 && net > 30 && pg < cmd * .25)) {
       t.stuckT = Math.max(t.stuckT || 0, .8);
       if (t.stuckT > .7 && !t.unstick && !t.rescue) {
         // [v26] 언스틱 4회 반복 실패면 연속 끼임 시간과 무관하게 구출 슬립 —
@@ -8120,6 +8192,15 @@ body.touch #slots{bottom:198px}
     if (!t.path && tl < (t.pFailT || 0)) return clearAhead(t, e - t.x, a - t.y) ? ao(t, e, a, o, n, i) : v28Stand(t, n, e, a);
     // [v20] 목표가 마지막 경로 목표에서 34px 이내면 기존 경로 재사용 —
     // 교전 접근점이 매 프레임 흔들려 재탐색 예산이 고갈되고 NPC가 멈추던 현상 제거
+    // [v39] 재사용 전 '경로가 몸과 맞는지' 검사 — 목표 좌표가 그대로여도 몸이 경로에서
+    // 이미 어긋났으면(벽을 타고 미끄러져 시작 웨이포인트가 140px+ 떨어지고 가려질 때)
+    // 그 경로는 쓸모가 없다. 기존엔 목표만 비교해 그런 경로를 영원히 재사용했고,
+    // 순수 추적 조향이 이미 지나온 시작점을 향해 거꾸로 밀어 벽을 계속 비볐다.
+    if (t.path && t.path.length && void 0 !== t.pathTx && Math.abs(t.pathTx - e) <= 34 && Math.abs(t.pathTy - a) <= 34 && (void 0 === t.pathBad36 || tl - t.pathBad36 > .6)) {
+      const w39 = t.path[Math.min(t.pi || 0, t.path.length - 1)];
+      // 0.6초 쿨 — 매 프레임 재탐색 예산을 태우지 않도록(경로가 계속 어긋나는 경우만 재계획)
+      w39 && Math.hypot(w39[0] - t.x, w39[1] - t.y) > 140 && !gaW(t.x, t.y, w39[0], w39[1]) && (t.pathBad36 = tl, t.path = null, t.pathTx = void 0, t.pathTy = void 0)
+    }
     if (!t.path || void 0 === t.pathTx || Math.abs(t.pathTx - e) > 34 || Math.abs(t.pathTy - a) > 34) {
       const ic = "cop" === t.kind;
       // [v28] 예산 고갈 폴백 교체 — '무조건 직진' 금지. (1) 앞이 뚫렸을 때만 직진,
@@ -8535,8 +8616,12 @@ body.touch #slots{bottom:198px}
         Ql(n, t, a, "flee", e(.8, 1.6), !0);
         continue
       }
-      const r = Math.random();
-      Ql(n, t, a, r < .86 ? "flee" : "walkaway", e(.8, 1.8))
+      // [v39] 총성 목격 반응 다양화 — 도주/물러서기 외에 손 들고 얼어붙기(freeze)와
+      // 용감한 시민의 '같이 싸우기(join)'도 나온다. 지연은 인물별 성향으로 랜덤.
+      const r = Math.random(),
+        r39 = reactDelay39(n, e(.8, 1.8));
+      if (r < .07 && n.brave) Ql(n, t, a, "join", r39);
+      else Ql(n, t, a, r < .74 ? "flee" : r < .9 ? "walkaway" : "freeze", r39)
     }
   }
   function xo(t, a, l, o) {
@@ -8560,7 +8645,8 @@ body.touch #slots{bottom:198px}
       }
       if ("guard" === n.behavior && !o) continue;
       // [v21] 상황 판단 딜레이 — 범죄를 인지하고 반응하기까지 한 박자 늦게
-      const r = (o ? e(.7, 1.5) : e(1.2, 2.4)) + i / 700,
+      // [v39] 지연에 인물별 성향(reactDelay39)을 곱해 사람마다 반응 속도가 다르게
+      const r = reactDelay39(n, (o ? e(.7, 1.5) : e(1.2, 2.4)) + i / 700),
         s = Math.random();
       // [v29] 공포 반응 다양화 — 즉시 도주 외에 (1)손 들고 얼어붙기(freeze) (2)곁의 용감한
       // 시민을 불러 같이 제압 시도(gangup) (3)기존 맞저항·지켜보기·무시 유지
@@ -8571,6 +8657,9 @@ body.touch #slots{bottom:198px}
       else if (o && n.brave && !To() && s9 < .3) {
         const buddy = R.find(b9 => b9 !== n && !b9.dead && b9.brave && !b9.partner && !b9.gUpAlly && ("wander" === b9.state || "gawk" === b9.state || "hangout" === b9.state) && (b9.x - n.x) * (b9.x - n.x) + (b9.y - n.y) * (b9.y - n.y) < 78400);
         buddy ? (n.state = "gangup", n.gUpT = e(6, 9), n.gUpAlly = buddy, n.threat = { x: t, y: a }, n.path = null, buddy.state = "gangup", buddy.gUpT = e(6, 9), buddy.gUpAlly = n, buddy.threat = { x: t, y: a }, buddy.path = null, Ea(n, ["야, 같이 잡자!", "너 혼자야? 같이 하자!", "잡아만 세자!"][Math.min(2, 3 * Math.random() | 0)], "#f2f2ee")) : Ql(n, t, a, "resist", r)
+      } else if (o && (n.brave || Math.random() < .1) && Math.random() < .34) {
+        // [v39] 같이 싸우기 — 목격 지연을 채운 뒤 현장으로 달려가 합류한다(joinFight39)
+        Ql(n, t, a, "join", r)
       } else {
         const s10 = Math.random();
         Ql(n, t, a, o ? (i > 430 && s < .18 ? "gawk" : s10 < .18 ? "freeze" : s10 < .85 ? "flee" : "walkaway") : s10 < .4 ? "gawk" : s10 < .6 ? "walkaway" : "ignore", r)
@@ -8794,6 +8883,8 @@ body.touch #slots{bottom:198px}
   let blTrail30 = [];
 
   function woundTick(t, dt) {
+    // [v39] 부상 신규 모션 2종 상태 갱신 — ①피격 흠칫 ②주기적 경련·주저앉음
+    injFx39(t, dt, injLv(t));
     if (t === Ua) {
       if (Ua.dead) return void(Ua._im = 1);
       const lv = injLv(Ua);
@@ -8879,20 +8970,62 @@ body.touch #slots{bottom:198px}
 
   // [v27b] woundBar(머리 위 체력바) 삭제 — 사용자 요청. 부상 표현은 ra()의 오혈·절뚝거림으로 대체
 
+  // [v39] 들것 모델링 개선(#6) — 프레임·바퀴·매트리스·담요·환자(팔 포함)를 각각 그린다.
+  // 기존엔 판+도형 머리뿐이어서 '인원이 실려 있다'는 느낌이 없었다.
+  // 로컬축: +x = 진행 방향(머리), -x = 대원 쪽(손잡이), y = 좌우.
   function drawStretcher(p) {
     const m = p.carriedBy;
     if (!m || m.dead) return;
     const a2 = m.fAng,
       x = m.x + Math.cos(a2) * 11,
-      y = m.y + Math.sin(a2) * 11;
+      y = m.y + Math.sin(a2) * 11,
+      un = p.pal.uni || "#dfe7ec",
+      sk = p.pal.skin || "#e6b892",
+      hr = p.pal.hair || "#2b2b30";
     B.save(), B.translate(x, y), B.rotate(a2);
-    B.fillStyle = "rgba(0,0,0,.18)", B.beginPath(), B.ellipse(0, 3.5, 17, 8, 0, 0, t), B.fill();
-    B.strokeStyle = "#8a929c", B.lineWidth = 2.2, B.beginPath(), B.moveTo(-14, -6.5), B.lineTo(-14, 6.5), B.moveTo(14, -6.5), B.lineTo(14, 6.5), B.stroke();
-    B.fillStyle = "#f4f6f2", f(B, -16, -7, 32, 14, 5), B.fill(), B.strokeStyle = "rgba(0,0,0,.28)", B.lineWidth = 1, f(B, -16, -7, 32, 14, 5), B.stroke();
-    B.fillStyle = "#d8362a", B.fillRect(-3.2, -5, 6.4, 10), B.fillRect(-5, -3.2, 10, 6.4);
-    B.fillStyle = p.pal.uni || "#c9c9c9", f(B, -10, -4.6, 15, 9.2, 4), B.fill();
-    B.fillStyle = p.pal.skin || "#e6b892", B.beginPath(), B.arc(8.6, 0, 3.6, 0, t), B.fill();
-    B.fillStyle = p.pal.hair || "#2b2b30", B.beginPath(), B.arc(7.2, 0, 3.4, .6, 2.5), B.fill();
+    // 지면 그림자
+    B.fillStyle = "rgba(0,0,0,.18)", B.beginPath(), B.ellipse(0, 4.5, 19, 9.5, 0, 0, t), B.fill();
+    // 바퀴 4개 + 다리
+    for (const wx of [-11.5, 11.5])
+      for (const wy of [-5.6, 5.6]) B.fillStyle = "#2a2d33", B.beginPath(), B.arc(wx, wy + 3.4, 2.6, 0, t), B.fill(), B.fillStyle = "#6a707a", B.beginPath(), B.arc(wx, wy + 3.4, 1.1, 0, t), B.fill();
+    // 프레임 — 좌우 사이드바와 양끝 손잡이 막대
+    B.strokeStyle = "#8a929c", B.lineWidth = 2.4, B.lineCap = "round";
+    B.beginPath(), B.moveTo(-14.5, -6.5), B.lineTo(14.5, -6.5), B.moveTo(-14.5, 6.5), B.lineTo(14.5, 6.5);
+    B.moveTo(-14.5, -6.5), B.lineTo(-14.5, 6.5), B.moveTo(14.5, -6.5), B.lineTo(14.5, 6.5), B.stroke();
+    // 손잡이 그립(대원이 잡는 부분)
+    B.strokeStyle = "#3a3f45", B.lineWidth = 3.4;
+    B.beginPath(), B.moveTo(-14.5, -5.4), B.lineTo(-14.5, 5.4), B.stroke();
+    B.strokeStyle = "#8a929c", B.lineWidth = 2;
+    B.beginPath(), B.moveTo(14.5, -4.6), B.lineTo(14.5, 4.6), B.stroke();
+    // 매트리스
+    B.fillStyle = "#f4f6f2", f(B, -13.6, -5.8, 27.2, 11.6, 4), B.fill();
+    B.strokeStyle = "rgba(0,0,0,.26)", B.lineWidth = 1, f(B, -13.6, -5.8, 27.2, 11.6, 4), B.stroke();
+    // 머리 베개
+    B.fillStyle = "#fbfcfd", f(B, 6.4, -5, 7.4, 10, 3.4), B.fill();
+    // 환자 — 발(담요 밖) → 담요 덮인 하반신 → 상체 → 팔 → 머리 순서
+    // 발
+    B.fillStyle = p.pal.pant || "#c9d2da", f(B, -13.4, -3.6, 3.2, 2.8, 1.2), B.fill(), f(B, -13.4, .8, 3.2, 2.8, 1.2), B.fill();
+    // 담요
+    B.fillStyle = "#cbd8e2", f(B, -10.8, -5.2, 13.6, 10.4, 3.6), B.fill();
+    B.fillStyle = "rgba(255,255,255,.45)", f(B, -10, -4.6, 5.6, 9.2, 3), B.fill();
+    B.fillStyle = "rgba(0,0,0,.07)", B.beginPath(), B.ellipse(-3.6, -2.2, 3.6, 2.2, .2, 0, t), B.fill(), B.beginPath(), B.ellipse(-4.6, 2.2, 3.4, 2, -.2, 0, t), B.fill();
+    B.fillStyle = "rgba(0,0,0,.06)", B.fillRect(1.4, -5.2, 1.6, 10.4);
+    // 담요 끝의 의료 표식
+    B.fillStyle = "#d8362a", B.fillRect(-9.4, -.7, 3.6, 1.4), B.fillRect(-8.7, -1.4, 1.4, 2.8);
+    // 상체(병원복)
+    B.fillStyle = un, f(B, -.6, -4.8, 9.4, 9.6, 3.6), B.fill();
+    B.fillStyle = "rgba(0,0,0,.08)", B.fillRect(.4, -4.8, 1.6, 9.6);
+    // 팔 — 담요 위에 포개진 두 팔
+    B.strokeStyle = un, B.lineWidth = 3.6, B.lineCap = "round";
+    B.beginPath(), B.moveTo(6.4, -3.4), B.lineTo(2.6, -4.4), B.lineTo(-2.4, -3.2), B.stroke();
+    B.beginPath(), B.moveTo(6.4, 3.4), B.lineTo(2.6, 4.4), B.lineTo(-2.4, 3.2), B.stroke();
+    B.fillStyle = sk, B.beginPath(), B.arc(-3.4, -3, 1.9, 0, t), B.fill(), B.beginPath(), B.arc(-3.4, 3, 1.9, 0, t), B.fill();
+    // 머리 — 베개 위, 눈은 감은 상태
+    B.save(), B.translate(10.6, 0), B.fillStyle = sk, B.beginPath(), B.ellipse(0, 0, 4.6, 4.2, 0, 0, t), B.fill();
+    B.fillStyle = hr, B.beginPath(), B.ellipse(-2.4, 0, 3.6, 4.4, 0, .55 * Math.PI, 1.45 * Math.PI, !0), B.closePath(), B.fill(), B.beginPath(), B.ellipse(-1.6, 0, 4.2, 4.6, 0, .5 * Math.PI, 1.5 * Math.PI), B.fill();
+    B.strokeStyle = "rgba(40,30,26,.7)", B.lineWidth = .8;
+    B.beginPath(), B.moveTo(1.6, -2), B.lineTo(3.2, -1.7), B.moveTo(1.6, 2), B.lineTo(3.2, 1.7), B.stroke();
+    B.restore();
     B.restore()
   }
 
@@ -8911,6 +9044,9 @@ body.touch #slots{bottom:198px}
 
   // 환자 구역 위험도 — "경찰 시스템이 이미 아는 적대 정보"를 그대로 사용한다:
   // 최근 총성(ua 기록)·교전 중 경찰(engage/hunt)·플레이어 적대 도ctrine(Eo/ko)·난동
+  // [v39] 구급 로직에서는 쓰지 않는다 — 출동·진입·처치를 위험도로 억제하던 장치를
+  // 전부 삭제하고 대원 스스로 판단하게 했다. 지금은 디버그 API
+  // __sandbox.med().danger 로 상황을 확인하는 용도로만 남겨 뒀다.
   function zoneDanger(x, y) {
     // [v35] 위험 판정 반경 축소 — 기존보다 관대해져 상황 초반에도 출동 가능
     if (tl - shotT < 3.5 && Math.hypot(x - shotX, y - shotY) < 260) return 1;
@@ -9378,9 +9514,10 @@ body.touch #slots{bottom:198px}
         best.claimed = u, u.req = best;
         u.car.mission = !1, u.car.sirenOn = !0, u.car.parked = !1;
         if (!u.st || "return" === u.st.stage) {
+          // [v39] safeT·waitT·forcedGo 삭제 — 위험도로 출동/진입을 억제하던 장치였다.
+          // 이제 구급대원이 현장에 도착하면 짧게 상황을 살핀 뒤 스스로 진입한다.
           u.st = {
             stage: "toStage",
-            safeT: 0,
             sp: null,
             dropTgt: null,
             meds: null,
@@ -9388,10 +9525,9 @@ body.touch #slots{bottom:198px}
             patLoaded: !1,
             rt: 0,
             badT: 0,
-            waitT: 0,
-            forcedGo: !1
+            assessT: 0
           }, ambSt = u.st, polSirenOn() || L.alarmStart("siren")
-        } else u.st.stage = "toStage", u.st.sp = null, u.st.safeT = 0, u.st.waitT = 0, u.st.forcedGo = !1, u.st.patLoaded = !1, ambSt = u.st;
+        } else u.st.stage = "toStage", u.st.sp = null, u.st.assessT = 0, u.st.patLoaded = !1, ambSt = u.st;
         Ml("구급차 출동!")
       }
     }
@@ -9455,32 +9591,23 @@ body.touch #slots{bottom:198px}
         S.sp || (S.sp = stagePoint(medReq.x, medReq.y));
         S.driveT = (S.driveT || 0) + dt;
         if (ambDrive(amb, S.sp.x, S.sp.y, dt, 85) || S.driveT > 26) {
-          amb.sirenOn = !1, polSirenOn() || L.alarmStop(), S.stage = "wait", S.safeT = 0, S.sp = null, S.driveT = 0;
-          Ml("구급차 위험 반경 밖 대기 — 상황 안정 대기 중")
+          // [v39] 위험 반경 밖 대기 삭제 — 현장에 도착하면 잠깐 상황을 살핀다
+          amb.sirenOn = !1, polSirenOn() || L.alarmStop(), S.stage = "wait", S.assessT = e(.7, 1.8), S.sp = null, S.driveT = 0;
+          Ml("현장 도착 — 구급대원 상황 판단 중")
         }
         break;
       case "wait":
-        // 위험도 임계값 이하 N초 유지 → 진입. 위험이 감지되면 카운터 리셋
-        zoneDanger(medReq.x, medReq.y) > 0 ? S.safeT = 0 : S.safeT += dt;
-        // [v30.1] 위독 환자 강제 진입 — 16초 대기 후에도 위험해도 총성이 6초 이상 없으면
-        // 환자를 버려두지 않는다(기존엔 wanted 플레이어가 근처에만 있어도 영구 대기).
-        S.waitT = (S.waitT || 0) + dt;
-        // [v35] 안전 판정 완화 — 6초→3.5초(범위도 축소), 강제 진입 16→10초.
-        // 상황 초반에도 구급대원이 투입될 수 있게 한다.
-        if (S.safeT >= 3.5) {
-          S.stage = "go", S.dropTgt = null, S.forcedGo = !1;
-          Ml("현장 안전 확인 — 구급대원 진입합니다")
-        } else if (S.waitT > 10 && injLv(p) === 2 && tl - shotT > 6) {
-          S.stage = "go", S.dropTgt = null, S.forcedGo = !0;
-          Ml("환자가 위독하다 — 위험을 무릅쓰고 진입합니다")
+        // [v39] 구급대원의 상황 판단 — 고정된 잠깐의 관찰 후 스스로 진입한다.
+        // 위험도(zoneDanger)가 카운터를 리셋해 대기 상태에 가두던 로직은 전부 삭제했다.
+        S.assessT = (S.assessT || 0) - dt;
+        if (S.assessT <= 0) {
+          S.stage = "go", S.dropTgt = null;
+          Ml("구급대원 진입 — 처치 시작")
         }
         break;
       case "go":
-        // [v30.1] 강제 진입 중엔 위험 재판정으로 재후퇴하지 않는다(무한 왕복 방지)
-        if (!S.forcedGo && zoneDanger(medReq.x, medReq.y) > 0) {
-          S.stage = "toStage", S.sp = null, S.safeT = 0, S.driveT = 0, amb.sirenOn = !1, polSirenOn() || L.alarmStop();
-          break
-        }
+        // [v39] 위험 재발 시 스테이징으로 되돌아가던 재후퇴 로직 삭제 —
+        // 이제 대원 본인이 위협을 받으면 자기 판단으로 후퇴한다(아래 treat의 bad 조건).
         // [v27b] 환자 이동 추적 — 도보 중상자가 부축점에서 260px 이상 멌면 부축점을 다시 잡는다.
         // 기존엔 캐시된 부축점에 도착해 대원을 내리므로, 환자가 흘러가면 멀린 곳에 정차했다.
         S.dropTgt && Math.hypot(medReq.x - S.dropTgt.x, medReq.y - S.dropTgt.y) > 260 && (S.dropTgt = null);
@@ -9502,12 +9629,13 @@ body.touch #slots{bottom:198px}
           break
         }
         const lead = S.meds && S.meds[0];
-        // [v27] 치료 중 지속 감시 — ① 환자 구역 위험 재발(총성·교전·적대 접근) ② 대원 이탈.
-        // 어느 쪽이든 1.2초 지속되면 처치를 중단하고 시민 대피 행동에 따라 후퇴한다.
-        const bad = (!S.forcedGo && zoneDanger(p.x, p.y) > 0) || !lead || lead.dead || lead.inAmb || !lead.medWork || lead.medWork.stop || "flee" === lead.state || "stun" === lead.state || "reporting" === lead.state || "resist" === lead.state;
+        // [v39] 응급처치 억제 삭제 — 환자 구역의 위험도(zoneDanger)로 처치를 중단하지 않는다.
+        // 이제 대원이 직접 위협을 받거나(도주·기절·저항·신고) 이미 이탈/사망한 경우에만
+        // 대원 자신의 판단으로 후퇴한다.
+        const bad = !lead || lead.dead || lead.inAmb || !lead.medWork || lead.medWork.stop || "flee" === lead.state || "stun" === lead.state || "reporting" === lead.state || "resist" === lead.state;
         S.badT = bad ? (S.badT || 0) + dt : 0;
         if (S.badT > 1.2) {
-          // 위험 재발·대원 이탈 → 처치 중단, 시민 대피 행동에 따라 후퇴
+          // 대원 이탈·피격 → 처치 중단, 시민 대피 행동에 따라 후퇴
           if (p.carriedBy) {
             const mm = p.carriedBy;
             p.carriedBy = null, p.x = mm.x, p.y = mm.y, p.downT = 2.2
@@ -9515,8 +9643,8 @@ body.touch #slots{bottom:198px}
           S.meds && S.meds.forEach(m => {
             m.dead || m.inAmb || fleeFrom(m, medReq.x, medReq.y)
           });
-          S.stage = "retreat", S.rt = 0, S.safeT = 0, S.badT = 0;
-          Ml("위험 재발! 구급대원 처치 중단·후퇴")
+          S.stage = "retreat", S.rt = 0, S.badT = 0;
+          Ml("구급대원이 위협을 느꼈습니다 — 잠시 후퇴합니다")
         }
         break
       }
@@ -9529,7 +9657,7 @@ body.touch #slots{bottom:198px}
             m.inAmb = !0, m.inAmbCar = amb, m.medWork = null
           }), S.meds = null;
           if (p.dead) return void abortUnit(u, !1);
-          S.stage = "toStage", S.sp = null, S.safeT = 0;
+          S.stage = "toStage", S.sp = null;
           medReq.x = p.x, medReq.y = p.y
         }
         break
@@ -11080,6 +11208,253 @@ body.touch #slots{bottom:198px}
   }
   // ===== 냄새 궤적 끝 =================================================================
 
+  // ===== [v39] 부상·이송·제압 신규 모션 모음 ==================================
+  // 규칙(AGENTS.md 4항): 기존 파일에 섹션을 붙이지 않는다. 새 시스템은 여기에 두고
+  // 기존 조각은 호출 지점만 최소한 건드린다. 함수 선언은 번들 IIFE에 호이스팅되므로
+  // 40(렌더)·60·80·99 어디에서 불러도 초기화 순서와 무관하다.
+  //
+  // [v39-1] 부상 시 신규 모션 2종 (사용자 요청 #1)
+  //   ① 피격 흠칫(flinch) — hp가 깎이는 순간 몸이 움찔 얼얼해진다
+  //   ② 경련·주저앉음(spasm) — 부상자가 주기적으로 무릎이 꺾이며 상체가 쿵 내려앉는다
+  //   기존 절뚝거림(limpP)·측방 비틀거림(stumbleT)과는 별개의 모션.
+  //   타임스탬프(tl) 기준이라 woundTick을 타지 않는 엔티티(이송 중·기절)에서도
+  //   자동으로 만료되어 자세가 영구 고정되지 않는다.
+
+  // 황금비 위상(0~1) — 전역 난수 없이 '무작위처럼' 흩어진 값 (계측 재현성 유지용)
+  function jit39(k) {
+    return (k * .6180339887) % 1
+  }
+
+  function injFx39(t39, dt, lv) {
+    if (!t39 || t39.dead) return;
+    // ① 피격 감지 — 직전 프레임 hp와 비교한다 (Na가 깎은 hp를 그대로 감지)
+    if (void 0 === t39._hp39) t39._hp39 = t39.hp;
+    if (t39.hp < t39._hp39 - .01) {
+      t39.flinchAt = tl;
+      // 고통 가사 — 배열 대신 문자열을 넘겨 Ea 내부의 난수 소비(a(0,n))도 막는다
+      t39.gruntN = (t39.gruntN || 0) + 1;
+      "civ" === t39.kind && t39.gruntN % 4 === 1 && Ea(t39, ["윽!", "아아!", "헉!"][t39.gruntN % 3], "#f2f2ee")
+    }
+    t39._hp39 = t39.hp;
+    // ② 경련 스케줄 — 부상자만 주기적으로(중상일수록 잦다)
+    if (lv > 0 && !(t39.downT > 0) && !t39.carriedBy && !t39.sitting && !t39.inAmb) {
+      if (void 0 === t39.spasmN) t39.spasmN = 2.4 + jit39((t39.spasmC = (t39.spasmC || 0) + 1)) * 2.2;
+      t39.spasmN -= dt;
+      if (t39.spasmN <= 0) {
+        const j39 = jit39((t39.spasmC = (t39.spasmC || 0) + 1) + .5);
+        t39.spasmN = (2 === lv ? 3.2 : 5.5) + j39 * (2 === lv ? 2.4 : 3.5);
+        t39.spasmD = 2 === lv ? .7 + j39 * .35 : .48 + j39 * .22;
+        t39.spasmAt = tl;
+        "civ" === t39.kind && t39.spasmC % 3 === 0 && Ea(t39, ["으윽…", "아파…", "헉, 숨…"][t39.spasmC % 3], "#f2f2ee")
+      }
+    }
+  }
+
+  // 렌더용 자세 보정 — 매 프레임 호출되므로 값 복사만 한다.
+  // dy: 상체가 아래로 가라앉는 양(주저앉음), rot: 상체 기울기, fl/sp: 팔 보정 진폭
+  function injPose39(e) {
+    const fk = (tl - (void 0 === e.flinchAt ? -99 : e.flinchAt)) / .34,
+      sk = (tl - (void 0 === e.spasmAt ? -99 : e.spasmAt)) / (e.spasmD || 1),
+      fl = fk >= 0 && fk <= 1 ? Math.sin(Math.PI * fk) : 0,
+      sp = sk >= 0 && sk <= 1 ? Math.sin(Math.PI * sk) : 0;
+    return {
+      fl: fl,
+      sp: sp,
+      dy: 1.1 * fl + 3.6 * sp,
+      rot: .13 * fl * Math.sin((void 0 === e.flinchAt ? 0 : e.flinchAt) * 47) + .24 * sp
+    }
+  }
+
+  // [v39-2] 당기는 팔 — 제압(붙잡기)·사람 끌기·시체 끌기 공용 (사용자 요청 #7·#8)
+  // 양팔이 교대로 뒤로 끌어당겼다가 다시 뻗는다. 링 게이지와는 무관한 순수 표정 모션.
+  // 반환 순서는 기존 대입과 동일: [왼팔 끝, 오른팔 끝]
+  function armPull39(e, lx, ly, dep) {
+    const grab = !!(e.grab && e.grab.tgt && !e.grab.tgt.dead),
+      dragP = !!(e.drag && e.drag.p && !e.drag.p.dead),
+      dragC = !!(e.drag && e.drag.c),
+      base = [lx * dep + 2.4, ly * dep + 1.5, lx * dep - 2.4, ly * dep - 1.5];
+    if (!grab && !dragP && !dragC) return [[base[0], base[1]], [base[2], base[3]]];
+    // 시체는 무거워 더 천천히·더 크게 끌린다
+    const w = dragC ? 4.4 : grab ? 7.4 : 5.6,
+      amp = dragC ? .3 : grab ? .2 : .24,
+      heave = Math.sin(tl * w),
+      lean = Math.cos(tl * w) * (dragC ? 1.7 : 1),
+      pl = 1 - amp * Math.max(0, heave),   // 왼팔 뒤로
+      pr = 1 - amp * Math.max(0, -heave);  // 오른팔 뒤로
+    return [
+      [lx * dep * pl + 2.4 + lean, ly * dep * pl + 1.5],
+      [lx * dep * pr - 2.4 + lean, ly * dep * pr - 1.5]
+    ]
+  }
+
+  // [v39] 붙잡기·실기·이송 중인지 — 자연 팔 스윙(aa) 대신 IK 팔(la)을 강제하는 게이트.
+  // (기존엔 이 플래그가 없어 플레이어가 무장해 붙잡아도 팔이 자연 스윙해
+  //  '대상을 향해 뻗은 팔'이 사실상 그려지지 않았다)
+  function holdArms39(e) {
+    if (!e) return !1;
+    if (e === Ua) return !!(e.grab || e.drag);
+    if (e.medWork) return "carry" === e.medWork.phase || "tobed" === e.medWork.phase || "carry2" === e.medWork.phase;
+    return "carryHelp" === e.state
+  }
+
+  // 월드 좌표 → 몸 로컬 좌표(ra()의 기존 변환식과 동일)
+  function reachLocal39(e, k, ox, oy, sc, px, py) {
+    const th = e.tAng + k,
+      hx = px - e.x - ox,
+      hy = py - e.y - oy;
+    return [(hx * Math.cos(th) + hy * Math.sin(th)) / sc, (-hx * Math.sin(th) + hy * Math.cos(th)) / sc]
+  }
+
+  // [v39-6] 이송 대원의 손목 목표점 — 들것 손잡이(사용자 요청 #6)
+  // 리드는 가까운 쪽 손잡이 양쪽 끝을, 보조대원은 가까운 쪽 사이드바를 잡는다.
+  function stretcherHold39(e) {
+    let pat = null,
+      near = !1;
+    if (e.medWork && e.medWork.unit) {
+      const rq = e.medWork.unit.req;
+      pat = rq && rq.pat;
+      if (!pat) return null;
+      if (pat.carriedBy !== e) {
+        if ("assist" !== e.medWork.role) return null;
+        near = !0
+      }
+    } else {
+      for (const q of R)
+        if (q.carriedBy === e) {
+          pat = q;
+          break
+        }
+      if (!pat) return null
+    }
+    const m = pat.carriedBy || e,
+      an = m.fAng,
+      ca = Math.cos(an),
+      sa2 = Math.sin(an),
+      pt = (lx, ly) => [pat.x + ca * lx - sa2 * ly, pat.y + sa2 * lx + ca * ly];
+    // 들것 중심 = 환자 위치(= 대원 앞 11px), 손잡이 막대는 뒤끝 x=-14
+    return near ? {
+      l: pt(-4, -6.4),
+      r: pt(-10, -6.4)
+    } : {
+      l: pt(-14, 5.4),
+      r: pt(-14, -5.4)
+    }
+  }
+
+  // [v39-4] 병원 침대 전용 렌더 — 누워 있는 환자의 호흡·이불·머리 돌림 (사용자 요청 #4)
+  // sa()의 범용 누운 몸 대신 쓴다. 로컬축: +x = 머리 방향, +y = 왼쪽.
+  function bedLie39(p) {
+    const ph = p.phase || 0,
+      sd = void 0 === p.seed ? (p.seed = Math.random()) : p.seed,
+      br = Math.sin(tl * 1.75 + ph),                  // 호흡
+      br2 = Math.sin(tl * 1.75 + ph + .6),
+      turn = Math.sin(tl * .21 + sd * 6.3) * .2,      // 머리 미세 회전
+      // 팔 자세 — 5~11초마다 담요 위/몸 옆을 번갈아 놓는다
+      at = (tl * .13 + sd * 7) % 2,
+      armUp = at < 1;
+    B.save(), B.translate(p.x, p.y), B.rotate(p.seat && p.seat.h >= p.seat.w ? Math.PI / 2 : 0), B.globalAlpha = 1;
+    // 그림자
+    B.fillStyle = "rgba(0,0,0,.14)", B.beginPath(), B.ellipse(0, 1.5, 20, 10.5, 0, 0, t), B.fill();
+    // 베개(머리 쪽)
+    B.fillStyle = "#f4f6f8", f(B, 7, -9.4, 15, 18.8, 6), B.fill();
+    B.fillStyle = "rgba(0,0,0,.07)", f(B, 7.8, -8.6, 13.4, 4, 2), B.fill();
+    // 다리(담요 밑) — 무릎 두 자락
+    B.fillStyle = p.pal.pant || "#c9d2da", f(B, -19, -6.4, 13, 5.6, 2.6), B.fill(), f(B, -19, .8, 13, 5.6, 2.6), B.fill();
+    // 상체(병원복) — 호흡으로 살짝 오르내린다
+    B.save(), B.translate(br * .35, br2 * .3), B.fillStyle = p.pal.uni || "#dfe7ec", f(B, -3, -7.6, 15, 15.2, 5), B.fill();
+    B.fillStyle = "rgba(0,0,0,.08)", B.fillRect(-1.5, -7.6, 2.4, 15.2);
+    B.fillStyle = "rgba(0,0,0,.06)", B.fillRect(4, -7.6, 1.4, 15.2);
+    // 담요(가슴 아래부터 발끝까지) — 가장자리가 호흡에 맞춰 미세하게 움직인다
+    B.fillStyle = "#cbd8e2", f(B, -21, -9.6 + br2 * .35, 22, 19.2, 5.5), B.fill();
+    B.fillStyle = "rgba(255,255,255,.4)", f(B, -20, -8.6, 8.4, 17.2, 4), B.fill();
+    B.fillStyle = "rgba(0,0,0,.07)", f(B, 1.6, -9.6, 3.2, 19.2, 1.6), B.fill();
+    // 담요 위 무릎 자락(다리가 보이는 느낌)
+    B.fillStyle = "rgba(0,0,0,.06)", B.beginPath(), B.ellipse(-9 + sd * 4, -3.4, 5.4, 3, .2, 0, t), B.fill();
+    B.beginPath(), B.ellipse(-11 - sd * 3, 3.2, 5, 2.8, -.2, 0, t), B.fill();
+    B.restore();
+    // 팔 — 담요 위에 올렸다 구부렸다 한다
+    B.strokeStyle = p.pal.uni || "#dfe7ec", B.lineCap = "round", B.lineWidth = 5.2;
+    const ax0 = 6.5,
+      ay0 = -6.6;
+    if (armUp) B.beginPath(), B.moveTo(ax0, ay0), B.lineTo(ax0 - 4.5, ay0 - 3.4), B.lineTo(-1.5, ay0 - 4.6 + br * .4), B.stroke();
+    else B.beginPath(), B.moveTo(ax0, ay0), B.lineTo(ax0 - 7.5, ay0 - 1.4), B.lineTo(-4.5, ay0 + 1.2), B.stroke();
+    B.fillStyle = p.pal.skin || "#e6b892", B.beginPath(), B.arc(-2.6, ay0 - (armUp ? 4.6 : -1.2), 2.5, 0, t), B.fill();
+    // 반대편 팔은 몸 옆에 자연스럽게
+    B.strokeStyle = p.pal.uni || "#dfe7ec", B.lineWidth = 5, B.beginPath(), B.moveTo(ax0, 6.6), B.lineTo(-1.5, 7.6), B.stroke();
+    B.fillStyle = p.pal.skin || "#e6b892", B.beginPath(), B.arc(-3, 7.8, 2.4, 0, t), B.fill();
+    // 머리 — 베개 위에서 천천히 돌아다닌다(눈은 감은 상태)
+    B.save(), B.translate(14.6, 0), B.rotate(turn);
+    B.fillStyle = p.pal.skin || "#e6b892", B.beginPath(), B.ellipse(0, 0, 6.4, 5.8, 0, 0, t), B.fill();
+    B.fillStyle = p.pal.hair || "#2b2b30", B.beginPath(), B.ellipse(-3.4, 0, 4.4, 5.6, 0, .55 * Math.PI, 1.45 * Math.PI, !0), B.closePath(), B.fill(), B.beginPath(), B.ellipse(-2.6, 0, 5.4, 6, 0, .5 * Math.PI, 1.5 * Math.PI), B.fill();
+    B.strokeStyle = "rgba(40,30,26,.72)", B.lineWidth = .9, B.lineCap = "round";
+    B.beginPath(), B.moveTo(2.4, -2.6), B.lineTo(4.4, -2.2), B.moveTo(2.4, 2.6), B.lineTo(4.4, 2.2), B.stroke();
+    B.restore(), B.restore()
+  }
+
+  // [v39-3] 시체 정교화 — fa()가 sa()를 부를 때 같이 넘긴다.
+  // blood: 몸에 묻은 핏자국 진하기, drag: 플레이어가 끌고 있을 때의 팔/기울기
+  function corpseFlags39(c39) {
+    const d39 = Ua.drag && Ua.drag.c === c39;
+    return {
+      blood: .45 + (c39.seed % 1) * .55,
+      drag: d39 ? 1 : 0
+    }
+  }
+
+  // ===== [v39] 시민 위협 반응 다양화 ==========================================
+  // 사용자 요청 #5 — "시민들 위협 목격 시 여러 반응(같이 싸우기, 반응 딜레이 랜덤)"
+  //
+  //  ① reactDelay39: 목격→반응까지의 지연에 인물별 고정 성향(jitter)을 곱한다.
+  //     같은 사건을 봐도 어떤 사람은 금방 반응하고 어떤 사람은 한 박자 늦다.
+  //  ② joinFight39: '같이 싸우기' 반응 — 목격 지연이 끝나면 현장으로 달려가 합류한다.
+  //     (a) 근처에 진행 중인 시민 혼전이면 셋이 뒤엉키도록 상대 연결을 회전시켜 합류
+  //     (b) 플레이어를 공격하는 싸움이면 용감한 시민은 함께 달려든다
+  //     (c) 둘 다 아니면 구경(walkaway/gawk)으로 마무리 — 상태가 죽지 않도록 항상
+  //         실체 상태로 빠진다
+  //  ③ to()/xo()/xg()의 호출 지점에서만 쓴다(기존 반응 선택 로직은 그대로 유지).
+
+  function reactDelay39(n39, base) {
+    // 인물별 고정 성향 — 전역 난수를 쓰지 않도록 걸음 위상(phase)에서 유도한다
+    // (하니스/프로브의 시드 재현을 흐리지 않기 위함). 이벤트별 미세 지터도 황금비로.
+    void 0 === n39.rj && (n39.rj = ((n39.phase || 0) * .1591549431) % 1);
+    void 0 === n39.rjK && (n39.rjK = 0);
+    return Math.max(.1, base * (.5 + 1.6 * n39.rj) * (.75 + .7 * jit39(++n39.rjK)))
+  }
+
+  function joinFight39(t39, x, y) {
+    if (t39.dead) return;
+    // (a) 근처의 진행 중인 시민 혼전에 합류 — 기존 2인 구도를 유지하려고
+    //     링크를 회전시킨다:  a → b → 새로합류 → a   (고아 파트너가 생기지 않는다)
+    const ally = R.find(q => q !== t39 && !q.dead && "brawl" === q.state && q.partner && !q.partner.dead && s(q.x, q.y, x, y) < 340 * 340 && sameSpace(q.x, q.y, x, y));
+    if (ally) {
+      const foe = ally.partner;
+      foe.partner = t39, t39.partner = ally, t39.state = "brawl", t39.cool = 0, t39.punchT = -1, t39.stepT = 0, t39.path = null, t39.threat = {
+        x: x,
+        y: y
+      }, t39.tx = foe.x, t39.ty = foe.y;
+      Ea(t39, ["나도 같이!", "여기 있어!", "잡아라!", "이거 못 참지…"][a(0, 3)], "#f2f2ee", 620);
+      return
+    }
+    // (b) 플레이어를 향한 싸움에 합류 — 용감한 시민만 달려든다
+    if (!Ua.dead && s(x, y, Ua.x, Ua.y) < 300 * 300) {
+      if (t39.brave) return void Va(t39);
+      // 겁 많은 사람은 자리를 피한다 — Ql()은 이미 notice 상태라 먹히지 않으므로
+      // 상태를 직접 바꿔야 한다(notice 잔류 → to() 무한 재실행 방지)
+      if (Math.random() < .35) return void gawk39(t39, x, y)
+    }
+    // (c) 싸움이 없으면 지켜보기/물러서기 — 반드시 실체 상태로 빠진다
+    Math.hypot(x - t39.x, y - t39.y) < 210 ? Yl(t39, x, y, e(3, 4.5), e(92, 110)) : gawk39(t39, x, y)
+  }
+
+  // 구경 상태 진입(notice 밖에서 쓰면 안 된다 — Ql의 force와는 별개 경로)
+  function gawk39(t39, x, y) {
+    t39.state = "gawk", t39.gawkT = e(3, 6), t39.gawkP = {
+      x: x,
+      y: y
+    }, t39.path = null, t39.partner = null;
+    Math.random() < .4 && Ea(t39, ["저기 봐…", "뭐 하는 거야…", "야, 위험해!"][a(0, 2)], "#f2f2ee")
+  }
+
   // [v18] 문짝 1개 렌더: s=짝 길이, P=건물 유형 팔레트 (양문: 바깥쪽 힌지, 안쪽으로 개폐)
   function dleaf(s, P) {
     B.fillStyle = "rgba(0,0,0,.18)", f(B, 2, 2.6, s - 2, 6.4, 2.4), B.fill(), B.fillStyle = P.body, f(B, 0, -3.4, s, 6.8, 2.6), B.fill(), B.fillStyle = P.bodyHi, f(B, 1.4, -2.2, s - 2.8, 4.4, 1.8), B.fill(), B.fillStyle = "rgba(255,255,255,.45)", f(B, 1.4, -2.2, s - 2.8, 1.4, 1), B.fill(), P.trim && (B.strokeStyle = P.trim, B.lineWidth = .8, f(B, 3, -2.6, s - 6, 5.2, 1.6), B.stroke()), B.fillStyle = P.win, f(B, .58 * s, -2.4, .3 * s, 2.2, 1), B.fill(), B.fillStyle = P.winHi, f(B, .6 * s, -2.1, .11 * s, 1.6, .8), B.fill(), B.strokeStyle = "rgba(35,40,46,.55)", B.lineWidth = 1, f(B, .5, -2.9, s - 1, 5.8, 2.2), B.stroke(), B.fillStyle = "#3a4048", B.beginPath(), B.arc(2.2, 0, 1.7, 0, t), B.fill(), B.fillStyle = P.hd, f(B, s - 7.5, -2.6, 3.2, 5.2, 1.4), B.fill(), B.fillStyle = P.hdHi, f(B, s - 6.9, -2.2, 1.6, 4.4, .9), B.fill()
@@ -12284,10 +12659,15 @@ body.touch #slots{bottom:198px}
             }
             // [v32] 현장 주시 — 출동·수색 경찰은 이동 중에도 목표(현장) 방향을 주시한다.
             // 문을 돌아 접근하는 동안 시야각 게이트에 걸려 용의자를 계속 못 보던 문제 제거.
+            // [v39] 벽 너머 목표는 주시하지 않는다 — eo()가 t.ang로 실제 이동 방향을 만드는데
+            // v32 회전이 같은 t.ang를 반대 방향으로 되돌려 두 회전이 상쇄·레이칭되면서
+            // 경찰이 벽을 정면으로 밀고 그대로 미끄러졌다(사용자 보고: "안에 있는 주인공을
+            // 밖의 벽에서 비비며 벽을 인식 못함"의 주원인). 경로가 목표를 향해 이미 틀어지므로
+            // 시선이 어긋나는 문제는 없다.
             if (("respond" === c.state || "hunt" === c.state) && (go.level > 0 || go.tipT > 0)) {
               const fx32 = c.tx || go.ax,
                 fy32 = c.ty || go.ay;
-              isFinite(fx32) && isFinite(fy32) && (c.ang += r(c.ang, Math.atan2(fy32 - c.y, fx32 - c.x)) * i(6, t));
+              isFinite(fx32) && isFinite(fy32) && gaW(c.x, c.y, fx32, fy32) && (c.ang += r(c.ang, Math.atan2(fy32 - c.y, fx32 - c.x)) * i(6, t))
             }
           }
           // [v16] 시야 밖에서는 목격한 폭력 기억이 서서히 희석된다(잊음)
@@ -12655,6 +13035,9 @@ body.touch #slots{bottom:198px}
                   s(c.x, c.y, bt34.x, bt34.y) < 4900 && (c.lx = bt34.x, c.ly = bt34.y, c.lvx = 0, c.lvy = 0, blTrail30.splice(blTrail30.indexOf(bt34), 1), c.searchN = 0)
                 }
               }
+              // [v39] 문 통과 구출을 수색(hunt)에도 적용 — 기존엔 respond에만 있어
+              // 수색 단계로 넘어간 경찰은 안/밖을 오가며 벽을 비벼도 구출이 없었다.
+              exitHelp36(c, t);
               if (loTo(c, c.tx, c.ty, .85 * c.speed, t)) {
                 // [v32] 수색 스캔 단축 1.6~3s→1.1~2.1s·재스캔 쿨 7→5 — 수배자 수색 체감 개선
                 // [v36] 고수배 경계 단축 — 3성↑에선 두리번을 0.6~1.2초로 줄여 수색 템포를 올린다
@@ -13858,7 +14241,7 @@ body.touch #slots{bottom:198px}
               dl < 130 && (B.strokeStyle = "rgba(44,40,36,.6)", B.lineWidth = 1, B.beginPath(), B.moveTo(t.owner.x, t.owner.y - 8), B.quadraticCurveTo((t.owner.x + t.x) / 2, (t.owner.y + t.y) / 2 + 8 + (130 - dl) * .03, t.x + Math.cos(t.ang) * 7, t.y + Math.sin(t.ang) * 7 - 2), B.stroke())
             }
           // [v27b] 머리 위 체력바 제거 — 부상은 몸(출혈·절뚝거림·오혈)으로만 표현한다
-          for (const t of R) !t.dead && !t.carriedBy && !t.inAmb && i(t) && ("cyclist" === t.behavior && t.downT <= 0 && Kn(t), t.downT > 0 ? Fn(t) : t.seat && t.seat.bed && t.sitting ? (void 0 === t.seed && (t.seed = Math.random()), sa(t.x, t.y, t.seat.h >= t.seat.w ? Math.PI / 2 : 0, t.pal, t.cs, t.seed, 1, 0, 0)) : ra(t), jn(t), t.flashT > 0 && va(t));
+          for (const t of R) !t.dead && !t.carriedBy && !t.inAmb && i(t) && ("cyclist" === t.behavior && t.downT <= 0 && Kn(t), t.downT > 0 ? Fn(t) : t.seat && t.seat.bed && t.sitting ? bedLie39(t) : ra(t), jn(t), t.flashT > 0 && va(t));
           for (const t of C) !t.dead && i(t) && ((t.downT > 0 || t.stunT > .2 ? Fn(t) : ra(t)), drawCopExtras30(t), t.downT <= 0 && "traffic" === t.role && "direct" === t.state && Vn(t), t.downT <= 0 && t.grabbing && Gn(t), t.flashT > 0 && va(t));
           // [v27] 들것에 부축된 환자 렌더 — 대원 뒤에 스트레처+환자가 그려진다
           for (const t of R) !t.dead && t.carriedBy && !t.inAmb && i(t) && drawStretcher(t);
@@ -13868,9 +14251,8 @@ body.touch #slots{bottom:198px}
           for (const t of C) !t.dead && i(t) && t.taserAim >= 0 && $n(t);
           if (!Ua.dead && !Ua.veh && i(Ua))
             if (Ua.sitting && Ua.sitting.bed) {
-              void 0 === Ua.seed && (Ua.seed = Math.random());
-              const t = Ua.sitting.h >= Ua.sitting.w;
-              sa(Ua.x, Ua.y, t ? Math.PI / 2 : 0, Ua.pal, Ua.cs, Ua.seed, 1, 0, 0)
+              // [v39] 병원 침대 전용 모션(#4) — 호흡·이불·머리 돌림이 있는 렌더로 교체
+              bedLie39(Ua)
             } else ra(Ua);
           // [v17] 들고 있는 음식 (실물형 스프라이트)
           if (!Ua.dead && !Ua.veh && Ua.fslot >= 0 && Ua.foods[Ua.fslot]) {

@@ -829,6 +829,10 @@
       case "resist":
         Va(t);
         break;
+      case "join":
+        // [v39] 같이 싸우기 — 근처 혼전에 합류하거나 용감하게 달려든다
+        joinFight39(t, l, o);
+        break;
       default:
         t.state = "wander", Vl(t, !0)
     }
@@ -881,14 +885,27 @@
     // 교전(engage) 경찰은 strafe 전환으로 순수 이동이 작아질 수 있어 자체 복구 로직(stuckT)을 쓴다
     if ("cop" === t.kind && "engage" === t.state) return;
     if (oCmd < 30) { t.rubT = 0, t.rubCmd = 0; return }
-    if (!t.rubT || t.rubT <= 0) { t.rubT = 1.2, t.rubX = t.x, t.rubY = t.y, t.rubCmd = 0; return }
+    if (!t.rubT || t.rubT <= 0) {
+      t.rubT = 1.2, t.rubX = t.x, t.rubY = t.y, t.rubCmd = 0;
+      // [v39] 창 시작 시점의 목표·목표까지 거리 — '목표 접근 진행량' 판정용
+      t.rubTX = t.tx, t.rubTY = t.ty;
+      t.rubD = isFinite(t.tx) && isFinite(t.ty) ? Math.hypot(t.tx - t.x, t.ty - t.y) : -1;
+      return
+    }
     t.rubT -= n, t.rubCmd += oCmd * n;
     if (t.rubT > 0) return;
     const net = Math.hypot(t.x - t.rubX, t.y - t.rubY),
       cmd = t.rubCmd;
+    // [v39] 목표 접근 진행량 — 몸은 움직이는데 목표까지의 거리가 줄지 않으면 벽을 타고
+    // 미끄러지고 있는 것이다. 기존 판정은 '순수 이동량'만 봐서 미끄럼을 정상 이동으로
+    // 오판했고(계측: 벽 미끄럼 21초간 stuckT=0.00) stuckT가 매 프레임 0으로 리셋되어
+    // 언스틱·구출 사다리가 전부 무용했다. 목표가 창 중간에 크게 바뀌면 판정을 건너뛴다.
+    const moved = t.rubD < 0 || !isFinite(t.tx) || !isFinite(t.ty) || Math.hypot(t.tx - t.rubTX, t.ty - t.rubTY) > 80,
+      pg = moved ? 1e9 : t.rubD - Math.hypot(t.tx - t.x, t.ty - t.y);
     t.rubT = 1.2, t.rubX = t.x, t.rubY = t.y, t.rubCmd = 0;
     // 1.2초 동안 명령 이동량이 충분했는데(60px+) 순수 이동이 26px 미만이면 뭔가에 막혀 있는 것
-    if (cmd > 60 && net < 26) {
+    // [v39] 또는 경찰이 명령량의 25% 이상을 실제로 움직였는데 목표 접근이 거의 없으면(벽 타기 미끄럼)
+    if ((cmd > 60 && net < 26) || ("cop" === t.kind && cmd > 90 && net > 30 && pg < cmd * .25)) {
       t.stuckT = Math.max(t.stuckT || 0, .8);
       if (t.stuckT > .7 && !t.unstick && !t.rescue) {
         // [v26] 언스틱 4회 반복 실패면 연속 끼임 시간과 무관하게 구출 슬립 —
@@ -1023,6 +1040,15 @@
     if (!t.path && tl < (t.pFailT || 0)) return clearAhead(t, e - t.x, a - t.y) ? ao(t, e, a, o, n, i) : v28Stand(t, n, e, a);
     // [v20] 목표가 마지막 경로 목표에서 34px 이내면 기존 경로 재사용 —
     // 교전 접근점이 매 프레임 흔들려 재탐색 예산이 고갈되고 NPC가 멈추던 현상 제거
+    // [v39] 재사용 전 '경로가 몸과 맞는지' 검사 — 목표 좌표가 그대로여도 몸이 경로에서
+    // 이미 어긋났으면(벽을 타고 미끄러져 시작 웨이포인트가 140px+ 떨어지고 가려질 때)
+    // 그 경로는 쓸모가 없다. 기존엔 목표만 비교해 그런 경로를 영원히 재사용했고,
+    // 순수 추적 조향이 이미 지나온 시작점을 향해 거꾸로 밀어 벽을 계속 비볐다.
+    if (t.path && t.path.length && void 0 !== t.pathTx && Math.abs(t.pathTx - e) <= 34 && Math.abs(t.pathTy - a) <= 34 && (void 0 === t.pathBad36 || tl - t.pathBad36 > .6)) {
+      const w39 = t.path[Math.min(t.pi || 0, t.path.length - 1)];
+      // 0.6초 쿨 — 매 프레임 재탐색 예산을 태우지 않도록(경로가 계속 어긋나는 경우만 재계획)
+      w39 && Math.hypot(w39[0] - t.x, w39[1] - t.y) > 140 && !gaW(t.x, t.y, w39[0], w39[1]) && (t.pathBad36 = tl, t.path = null, t.pathTx = void 0, t.pathTy = void 0)
+    }
     if (!t.path || void 0 === t.pathTx || Math.abs(t.pathTx - e) > 34 || Math.abs(t.pathTy - a) > 34) {
       const ic = "cop" === t.kind;
       // [v28] 예산 고갈 폴백 교체 — '무조건 직진' 금지. (1) 앞이 뚫렸을 때만 직진,
@@ -1438,8 +1464,12 @@
         Ql(n, t, a, "flee", e(.8, 1.6), !0);
         continue
       }
-      const r = Math.random();
-      Ql(n, t, a, r < .86 ? "flee" : "walkaway", e(.8, 1.8))
+      // [v39] 총성 목격 반응 다양화 — 도주/물러서기 외에 손 들고 얼어붙기(freeze)와
+      // 용감한 시민의 '같이 싸우기(join)'도 나온다. 지연은 인물별 성향으로 랜덤.
+      const r = Math.random(),
+        r39 = reactDelay39(n, e(.8, 1.8));
+      if (r < .07 && n.brave) Ql(n, t, a, "join", r39);
+      else Ql(n, t, a, r < .74 ? "flee" : r < .9 ? "walkaway" : "freeze", r39)
     }
   }
   function xo(t, a, l, o) {
@@ -1463,7 +1493,8 @@
       }
       if ("guard" === n.behavior && !o) continue;
       // [v21] 상황 판단 딜레이 — 범죄를 인지하고 반응하기까지 한 박자 늦게
-      const r = (o ? e(.7, 1.5) : e(1.2, 2.4)) + i / 700,
+      // [v39] 지연에 인물별 성향(reactDelay39)을 곱해 사람마다 반응 속도가 다르게
+      const r = reactDelay39(n, (o ? e(.7, 1.5) : e(1.2, 2.4)) + i / 700),
         s = Math.random();
       // [v29] 공포 반응 다양화 — 즉시 도주 외에 (1)손 들고 얼어붙기(freeze) (2)곁의 용감한
       // 시민을 불러 같이 제압 시도(gangup) (3)기존 맞저항·지켜보기·무시 유지
@@ -1474,6 +1505,9 @@
       else if (o && n.brave && !To() && s9 < .3) {
         const buddy = R.find(b9 => b9 !== n && !b9.dead && b9.brave && !b9.partner && !b9.gUpAlly && ("wander" === b9.state || "gawk" === b9.state || "hangout" === b9.state) && (b9.x - n.x) * (b9.x - n.x) + (b9.y - n.y) * (b9.y - n.y) < 78400);
         buddy ? (n.state = "gangup", n.gUpT = e(6, 9), n.gUpAlly = buddy, n.threat = { x: t, y: a }, n.path = null, buddy.state = "gangup", buddy.gUpT = e(6, 9), buddy.gUpAlly = n, buddy.threat = { x: t, y: a }, buddy.path = null, Ea(n, ["야, 같이 잡자!", "너 혼자야? 같이 하자!", "잡아만 세자!"][Math.min(2, 3 * Math.random() | 0)], "#f2f2ee")) : Ql(n, t, a, "resist", r)
+      } else if (o && (n.brave || Math.random() < .1) && Math.random() < .34) {
+        // [v39] 같이 싸우기 — 목격 지연을 채운 뒤 현장으로 달려가 합류한다(joinFight39)
+        Ql(n, t, a, "join", r)
       } else {
         const s10 = Math.random();
         Ql(n, t, a, o ? (i > 430 && s < .18 ? "gawk" : s10 < .18 ? "freeze" : s10 < .85 ? "flee" : "walkaway") : s10 < .4 ? "gawk" : s10 < .6 ? "walkaway" : "ignore", r)

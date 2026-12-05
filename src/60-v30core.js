@@ -623,7 +623,7 @@
         ci >= 0 && w.splice(ci, 1);
         const c = Ua.drag.c;
         car.trunk.push({ type: "body", pal: c.pal, cs: c.cs, seed: c.seed, cop: c.cop, pose: c.pose })
-      } else Ua.drag.p && (Ua.drag.p.dead = !0, Ua.drag.p.held30 = !1, car.trunk.push({ type: "body", pal: Ua.drag.p.pal, cs: Ua.drag.p.cs, seed: Ua.drag.p.seed || Math.random(), cop: "cop" === Ua.drag.p.kind, pose: a(0, 3) }));
+      } else Ua.drag.p && (Ua.drag.p.dead = !0, Ua.drag.p.held30 = !1, car.trunk.push({ type: "body", pal: Ua.drag.p.pal, cs: Ua.drag.p.cs, seed: Ua.drag.p.seed || Math.random(), cop: "cop" === Ua.drag.p.kind, pose: a(0, 5) }));
       Ua.drag = null, Ml("트렁크에 넣었다 — 문 단단히 닫자")
     }
     renderTrunk30()

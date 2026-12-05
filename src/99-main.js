@@ -361,7 +361,7 @@
               dl < 130 && (B.strokeStyle = "rgba(44,40,36,.6)", B.lineWidth = 1, B.beginPath(), B.moveTo(t.owner.x, t.owner.y - 8), B.quadraticCurveTo((t.owner.x + t.x) / 2, (t.owner.y + t.y) / 2 + 8 + (130 - dl) * .03, t.x + Math.cos(t.ang) * 7, t.y + Math.sin(t.ang) * 7 - 2), B.stroke())
             }
           // [v27b] 머리 위 체력바 제거 — 부상은 몸(출혈·절뚝거림·오혈)으로만 표현한다
-          for (const t of R) !t.dead && !t.carriedBy && !t.inAmb && i(t) && ("cyclist" === t.behavior && t.downT <= 0 && Kn(t), t.downT > 0 ? Fn(t) : t.seat && t.seat.bed && t.sitting ? (void 0 === t.seed && (t.seed = Math.random()), sa(t.x, t.y, t.seat.h >= t.seat.w ? Math.PI / 2 : 0, t.pal, t.cs, t.seed, 1, 0, 0)) : ra(t), jn(t), t.flashT > 0 && va(t));
+          for (const t of R) !t.dead && !t.carriedBy && !t.inAmb && i(t) && ("cyclist" === t.behavior && t.downT <= 0 && Kn(t), t.downT > 0 ? Fn(t) : t.seat && t.seat.bed && t.sitting ? bedLie39(t) : ra(t), jn(t), t.flashT > 0 && va(t));
           for (const t of C) !t.dead && i(t) && ((t.downT > 0 || t.stunT > .2 ? Fn(t) : ra(t)), drawCopExtras30(t), t.downT <= 0 && "traffic" === t.role && "direct" === t.state && Vn(t), t.downT <= 0 && t.grabbing && Gn(t), t.flashT > 0 && va(t));
           // [v27] 들것에 부축된 환자 렌더 — 대원 뒤에 스트레처+환자가 그려진다
           for (const t of R) !t.dead && t.carriedBy && !t.inAmb && i(t) && drawStretcher(t);
@@ -371,9 +371,8 @@
           for (const t of C) !t.dead && i(t) && t.taserAim >= 0 && $n(t);
           if (!Ua.dead && !Ua.veh && i(Ua))
             if (Ua.sitting && Ua.sitting.bed) {
-              void 0 === Ua.seed && (Ua.seed = Math.random());
-              const t = Ua.sitting.h >= Ua.sitting.w;
-              sa(Ua.x, Ua.y, t ? Math.PI / 2 : 0, Ua.pal, Ua.cs, Ua.seed, 1, 0, 0)
+              // [v39] 병원 침대 전용 모션(#4) — 호흡·이불·머리 돌림이 있는 렌더로 교체
+              bedLie39(Ua)
             } else ra(Ua);
           // [v17] 들고 있는 음식 (실물형 스프라이트)
           if (!Ua.dead && !Ua.veh && Ua.fslot >= 0 && Ua.foods[Ua.fslot]) {

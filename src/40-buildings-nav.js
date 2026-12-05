@@ -1255,8 +1255,12 @@
     }
     // [v27b] 상체 자세 — 부상자는 절뚝거림 위상으로 몸이 크게 기울고, 중상은 허리가 굽은 채 전방으로 무게가 쏠린다
     // [v29] 상체 — 부상 다리가 딛는 위상에서 크게 기울고 아래로 가라앉는다(비대칭 절뚝임)
+    // [v39] 부상 신규 모션 ①피격 흠칫 ②경련·주저앉음 — 상체를 움찔하거나 쿵 내려앉힌다
+    const fx39 = injPose39(e),
+      // [v39] 사람/시체를 끌 때는 상체가 앞으로 기울어 '당기는' 실루엣을 만든다
+      lean39 = (e.drag ? 3.2 : 0) + (e.grab ? 2.2 : 0);
     const limpPh = (e.limpP || 0) * (2 === il ? 1.35 : 1);
-    B.save(), B.translate(e.x + W + b * a + g * A, e.y + I + m * a + p * A + (il ? Math.abs(Math.sin(limpPh)) * (2 === il ? 1.5 : .8) + (2 === il ? Math.sin(tl * 5.2) * .7 : 0) : 0)), B.rotate(e.tAng + k + (il ? Math.sin(limpPh - .6) * (2 === il ? .3 : .2) + .06 * il : 0)), B.scale(a * w * (il ? 1 - .04 * il : 1), a * w), il && B.translate(1.6 * il, 0);
+    B.save(), B.translate(e.x + W + b * a + g * A, e.y + I + m * a + p * A + (il ? Math.abs(Math.sin(limpPh)) * (2 === il ? 1.5 : .8) + (2 === il ? Math.sin(tl * 5.2) * .7 : 0) : 0) + fx39.dy), B.rotate(e.tAng + k + fx39.rot + (il ? Math.sin(limpPh - .6) * (2 === il ? .3 : .2) + .06 * il : 0)), lean39 && B.translate(lean39, 0), B.scale(a * w * (il ? 1 - .04 * il : 1), a * w), il && B.translate(1.6 * il, 0);
     const H = 1 - .04 * h;
     B.save(), B.scale(H, H * (1 + .008 * Math.sin(2.1 * tl) * (1 - .6 * h))), x.bag && (B.fillStyle = x.bagCol || "#58684c", f(B, -11.4 - C, -7.4, 6.8, 14.8, 2.4), B.fill(), B.fillStyle = x.bagEdge || "#434f38", f(B, -11.4 - C, -7.4, 1.8, 14.8, .9), B.fill()), B.fillStyle = x.uni, f(B, -5.1 - C, -10.3, 10.2, 20.6, 5.1), B.fill(), B.save(), f(B, -5.1 - C, -10.3, 10.2, 20.6, 5.1), B.clip(), B.fillStyle = "rgba(0,0,0,0.16)", B.fillRect(-8, -11, 3, 22), x.trim && (B.fillStyle = x.trim, B.fillRect(-6, -10.3, 13, 2), B.fillRect(-6, 8.3, 13, 2)), B.restore(), x.jk && (B.fillStyle = x.jk, f(B, -6.1 - C, -11.3, 12.2, 22.6, 5.8), B.fill(), B.save(), f(B, -6.1 - C, -11.3, 12.2, 22.6, 5.8), B.clip(), B.fillStyle = "rgba(0,0,0,0.2)", B.fillRect(-9, -12, 3.2, 24), B.restore(), B.fillStyle = x.uni, f(B, .7, -5.2, 4.6, 10.4, 2), B.fill(), B.fillStyle = Je(x.jk, .75), B.fillRect(-.4, -5.2, 1.3, 10.4), B.fillRect(5.1, -5.2, 1.3, 10.4)), x.apron && (B.fillStyle = "#cdb894", f(B, .9, -7.4, 4, 14.8, 1.8), B.fill(), B.fillStyle = "rgba(0,0,0,0.12)", B.fillRect(.9, -7.4, 4, 1.6)), x.sbag && (B.strokeStyle = Je(x.sbagCol, .8), B.lineWidth = 1.6, B.beginPath(), B.moveTo(-4.4, -8.6), B.lineTo(2.6, 7.4), B.stroke(), B.fillStyle = x.sbagCol, f(B, 1.6, 6.4, 7.2, 9.8, 2.2), B.fill(), B.fillStyle = "rgba(0,0,0,0.18)", f(B, 1.6, 6.4, 7.2, 2.4, 1.4), B.fill()), il && (() => {
         // [v27b] 오혈 — 옷에 묻은 피 자국. 경상 1개, 중상은 큰 자국+흘러내림 줄무늬. NPC별 고정 시드로 위치 유지
@@ -1277,6 +1281,10 @@
       N = O + e.kick - .38 * R + V;
     let $, _, U = 0,
       Z = null;
+    // [v39] 붙잡기(제압)·실기·이송 중 — 자연 팔 스윙(aa) 대신 IK 팔(la)을 쓰도록 강제한다.
+    // 기존엔 이 게이트가 없어 손이 비어 있는 플레이어가 사람/시체를 끌어도 팔이
+    // 평소처럼 흔들려 '당기는 팔'이 화면에 나타나지 않았다.
+    const hd39 = !L && holdArms39(e);
     if ("gun" === F) {
       $ = Ze(j + .6, 1.2, N), $[0] += q[0], $[1] += q[1] + G, _ = Ze(j + 2.4, -2.2, N), _[0] += q[0], _[1] += q[1] + G;
       {
@@ -1388,14 +1396,31 @@
             hy30 = py32 - e.y - (I + m * a + p * A),
             lx30 = (hx30 * Math.cos(th30) + hy30 * Math.sin(th30)) / a,
             ly30 = (-hx30 * Math.sin(th30) + hy30 * Math.cos(th30)) / a;
-          _ = [lx30 * dep32 + 2.4, ly30 * dep32 + 1.5], $ = [lx30 * dep32 - 2.4, ly30 * dep32 - 1.5]
+          // [v39] 제압·실기·시체 끌기의 '당기는 팔' — 양팔이 교대로 뒤로 끌어당긴다
+          const pull39 = armPull39(e, lx30, ly30, dep32);
+          _ = pull39[0], $ = pull39[1]
         }
       }
+      // [v39] 환자 이송 대원 — 들것 손잡이를 잡고 있는 팔(#6)
+      if (hd39 && e !== Ua) {
+        const hld39 = stretcherHold39(e);
+        if (hld39) {
+          const lft39 = reachLocal39(e, k, W + b * a + g * A, I + m * a + p * A, a, hld39.l[0], hld39.l[1]),
+            rgt39 = reachLocal39(e, k, W + b * a + g * A, I + m * a + p * A, a, hld39.r[0], hld39.r[1]);
+          _ = lft39, $ = rgt39
+        }
+      }
+    }
+    // [v39] 피격 흠칫·경련 — 팔을 움찔 움켜쥐고, 경련 시 바깥으로 흐트린다
+    if (fx39.fl > 0 || fx39.sp > 0) {
+      const g39 = 1 - .3 * fx39.fl;
+      _ = [_[0] * g39 - 1.6 * fx39.sp, _[1] * g39 + 3.6 * fx39.sp], $ = [$[0] * g39 - 1.6 * fx39.sp, $[1] * g39 - 3.6 * fx39.sp]
     }
     const X = -.5 - .6 * C;
     B._skin = x.skin, B.fillStyle = x.uni;
     // [v27b] 부상자는 팔 자연 스윙(Y) 대신 IK 팔을 쓴다 — 감싸는 손이 보이도록
-    const Y = "none" === F && e.punchT < 0 && !K && !Ye[e.state] && !E && !(il && !L),
+    // [v39] hd39(붙잡기·실기·이송)도 같은 이유로 IK 팔을 쓴다
+    const Y = "none" === F && e.punchT < 0 && !K && !Ye[e.state] && !E && !(il && !L) && !hd39,
       J = Y ? l((s - .04) / .4, 0, 1) : 1;
     let Q, tt;
     if (void 0 === e.relaxVis && (e.relaxVis = J), e.relaxVis += (J - e.relaxVis) * Math.min(1, ta * (J > e.relaxVis ? 8 : 2.6)), Y) {
@@ -1456,16 +1481,21 @@
     B.restore(), B.restore()
   }
 
-  function sa(e, a, l, o, n, i, r, s, c) {
+  function sa(e, a, l, o, n, i, r, s, c, fl) {
     const h = void 0 === i ? .5 : i,
       y = void 0 === c ? h < .5 ? 0 : 1 : c,
-      d = 1 !== y;
+      d = 1 !== y && 5 !== y;
     let x = .5 + 7.3 * h % 1 * .9,
       g = .5 + 13.7 * h % 1 * .9,
       p = .08 + 5.1 * h % 1 * .22,
       u = .35 * (3.3 * h % 1 - .5),
       b = !1;
-    2 === y && (p *= 2.1, u += .5, x *= .4, g *= .35), 3 === y && (b = !0, g = .12, p *= .7, u += .12), B.save(), B.globalAlpha = r, B.translate(e, a), B.rotate(l), B.scale(.78 * n, .78 * n), B.fillStyle = "rgba(0,0,0,0.16)", B.beginPath(), B.ellipse(-1, .5, 24, 13.5, 0, 0, t), B.fill();
+    2 === y && (p *= 2.1, u += .5, x *= .4, g *= .35), 3 === y && (b = !0, g = .12, p *= .7, u += .12),
+    // [v39] 시체 포즈 2종 추가(#3) — 4: 옆으로 뒤튼 자세(다리 옆으로 몰고 한 팔은 가슴 위로)
+    //                              5: 뻗쳐 쓰러진 자세(사지가 벌어진 얼굴 보기 자세)
+    4 === y && (u += 1.15, p *= .35, x = 1.05, g = .45, b = !0),
+    5 === y && (p *= 1.5, u -= .35, x = 1.22, g = 1.2),
+    B.save(), B.globalAlpha = r, B.translate(e, a), B.rotate(l), B.scale(.78 * n, .78 * n), B.fillStyle = "rgba(0,0,0,0.16)", B.beginPath(), B.ellipse(-1, .5, 24, 13.5, 0, 0, t), B.fill();
     const m = o.pant || o.uni;
     for (const t of [-1, 1]) {
       // [v30.1] 다리 기저각 클램프 — 포즈2(큰 다리 벌림)에서 각도가 2π 쪽으로 넘가며
@@ -1488,6 +1518,10 @@
       if (b && e > 0) {
         n = [2.5, 5.2], i = [-2.5, -.5];
         var v = Math.atan2(i[1] - n[1], i[0] - n[0])
+      } else if (fl && fl.drag && e < 0) {
+        // [v39] 끌리는 팔(#8) — 플레이어가 있는 쪽(-y)으로 팔이 쭉 뻗어 소매를 잡힌다
+        n = [5.5, 10.5 * e - 4.5], i = [3.2, 10.5 * e - 11.5];
+        v = Math.atan2(i[1] - n[1], i[0] - n[0])
       } else {
         const t = e * (Math.PI / 2 - .15 + .55 * (a - .9)) + 0 * (e > 0 ? .3 : -.3);
         n = [l[0] + 9.5 * Math.cos(t) + 1.5 * (a - .9), l[1] + 9.5 * Math.sin(t)], v = t + e * (.35 + (11.1 * h + (e > 0 ? 0 : .5)) % 1 * .5), i = [n[0] + 8.5 * Math.cos(v), n[1] + 8.5 * Math.sin(v)]
@@ -1496,26 +1530,42 @@
     }
     B.fillStyle = o.uni, B.beginPath(), B.moveTo(10, -11.5), B.quadraticCurveTo(12, 0, 10, 11.5), B.lineTo(-6, 8.6), B.quadraticCurveTo(-9, 0, -6, -8.6), B.closePath(), B.fill(), B.fillStyle = "rgba(0,0,0,0.12)", B.fillRect(-8, -9, 4, 18), o.trim && (B.fillStyle = o.trim, B.fillRect(7.6, -11, 2.2, 22)), B.save(), B.translate(16.5, 0), B.scale(.72, .72), B.fillStyle = o.skin;
     for (const e of [-1, 1]) B.beginPath(), B.ellipse(-1, 7.8 * e, 1.6, 2.2, 0, 0, t), B.fill();
-    B.beginPath(), B.ellipse(0, 0, 9, 8.2, 0, 0, t), B.fill(), B.fillStyle = o.hair, d ? (B.beginPath(), B.ellipse(-1.6, 0, 8, 8.4, 0, .62 * Math.PI, 1.38 * Math.PI, !0), B.closePath(), B.fill(), B.beginPath(), B.ellipse(-1.2, 0, 8.4, 8.6, 0, .5 * Math.PI, 1.5 * Math.PI), B.fill()) : (B.beginPath(), B.ellipse(0, 0, 9.2, 8.4, 0, 0, t), B.fill()), d && (B.fillStyle = "rgba(30,20,16,0.7)", B.beginPath(), B.arc(3.6, -2.8, .9, 0, t), B.arc(3.6, 2.8, .9, 0, t), B.fill()), "cap" !== o.hat && "helmet" !== o.hat || (B.fillStyle = "helmet" === o.hat ? "#191c22" : o.hatCol || "#2a3d66", B.beginPath(), B.ellipse(-.6, 0, 8.8, 8.4, 0, .55 * Math.PI, 1.45 * Math.PI, !0), B.closePath(), B.fill(), B.beginPath(), B.ellipse(-.6, 0, 9.4, 8.8, 0, 0, t), B.fill()), B.restore(), B.restore(), B.globalAlpha = 1
+    B.beginPath(), B.ellipse(0, 0, 9, 8.2, 0, 0, t), B.fill(), B.fillStyle = o.hair, d ? (B.beginPath(), B.ellipse(-1.6, 0, 8, 8.4, 0, .62 * Math.PI, 1.38 * Math.PI, !0), B.closePath(), B.fill(), B.beginPath(), B.ellipse(-1.2, 0, 8.4, 8.6, 0, .5 * Math.PI, 1.5 * Math.PI), B.fill()) : (B.beginPath(), B.ellipse(0, 0, 9.2, 8.4, 0, 0, t), B.fill()), d && (B.fillStyle = "rgba(30,20,16,0.7)", B.beginPath(), B.arc(3.6, -2.8, .9, 0, t), B.arc(3.6, 2.8, .9, 0, t), B.fill()), "cap" !== o.hat && "helmet" !== o.hat || (B.fillStyle = "helmet" === o.hat ? "#191c22" : o.hatCol || "#2a3d66", B.beginPath(), B.ellipse(-.6, 0, 8.8, 8.4, 0, .55 * Math.PI, 1.45 * Math.PI, !0), B.closePath(), B.fill(), B.beginPath(), B.ellipse(-.6, 0, 9.4, 8.8, 0, 0, t), B.fill()), B.restore(),
+    // [v39] 시체 정교화(#3) — 옷에 묻은 피·상처 자국. fa()가 건넨 blood 플래그가 있을 때만 그린다
+    fl && fl.blood > 0 ? (B.fillStyle = "rgba(96,18,14," + (.6 * fl.blood).toFixed(3) + ")", B.beginPath(), B.ellipse(1.4 + (h - .5) * 7, -2.6 + (h - .5) * 7, 3.4 * fl.blood, 2.3 * fl.blood, h * 3, 0, t), B.fill(), B.beginPath(), B.ellipse(6.6, 5.4, 2.1 * fl.blood, 1.5 * fl.blood, .6, 0, t), B.fill(), B.beginPath(), B.ellipse(13.4, -3.6, 2.5 * fl.blood, 1.7 * fl.blood, -.4, 0, t), B.fill(), B.fillStyle = "rgba(24,18,18,.55)", B.fillRect(-2.4, -.8, 5.6, 1.3)) : 0,
+    B.restore(), B.globalAlpha = 1
   }
 
-  function fa(t) {
-    const e = t.t > 17 ? Math.max(0, 1 - (t.t - 17) / 3) : 1;
+  // [v39] 인자명을 c39로 바꿨다 — 기존엔 인자 t가 상수 t(2π)를 가려
+  // B.ellipse(..., 0, 0, t)의 endAngle에 시체 객체가 들어가 NaN이 되어
+  // 핏 웅덩이가 전혀 그려지지 않았다(시체 퀄리티 개선의 핵심 결함 #3).
+  function fa(c39) {
+    const e = c39.t > 17 ? Math.max(0, 1 - (c39.t - 17) / 3) : 1;
     if (e <= 0) return;
     // [v29] 시체 정교화(#11) — 자국 혈흔 웅덩이(2.6초 성장)·위성 혈점·시체마다 다른 방향
-    const gp = Math.min(1, t.t / 2.6);
+    const gp = Math.min(1, c39.t / 2.6);
     if (gp > .05) {
-      const wob = 8.5 + 9.5 * gp, sk = t.seed;
-      B.save(), B.translate(t.x, t.y), B.rotate(t.ang + (sk - .5) * .5);
+      const wob = 8.5 + 9.5 * gp, sk = c39.seed;
+      B.save(), B.translate(c39.x, c39.y), B.rotate(c39.ang + (sk - .5) * .5);
+      // [v39] 웅덩이 가장자리를 겹친 타원으로 — 둥글기만 하던 형태를 거칠게 만든다
       B.fillStyle = "rgba(110,20,14," + (.42 * gp * e).toFixed(3) + ")", B.beginPath(), B.ellipse(1.5 + (sk - .5) * 5, (sk - .5) * 6, wob, wob * .62, 0, 0, t), B.fill();
+      B.fillStyle = "rgba(104,18,13," + (.3 * gp * e).toFixed(3) + ")", B.beginPath(), B.ellipse(-wob * .5 + (sk - .5) * 7, wob * .3 + (sk - .5) * 4, wob * .74, wob * .5, .7, 0, t), B.fill();
+      // [v39] 쓰러진 방향으로 번진 자국 — 시체가 쓰러지며 흘린 자국의 방향감
+      B.fillStyle = "rgba(88,14,10," + (.3 * gp * e).toFixed(3) + ")", B.beginPath(), B.ellipse(-wob * 1.2, (sk - .5) * 9, wob * .95, wob * .34, .3 + (sk - .5) * .5, 0, t), B.fill();
       B.fillStyle = "rgba(88,14,10," + (.34 * gp * e).toFixed(3) + ")", B.beginPath(), B.ellipse(-wob * .45, (sk - .5) * 9, wob * .5, wob * .3, .5, 0, t), B.fill();
       for (let bi = 0; bi < 3; bi++) {
         const ba = sk * 9.7 + bi * 2.1, br = 1.3 + (bi * sk % 1) * 1.8;
         B.fillStyle = "rgba(96,16,12," + (.3 * gp * e).toFixed(3) + ")", B.beginPath(), B.ellipse(Math.cos(ba) * (wob + 5), Math.sin(ba) * (wob * .6 + 4), br * 1.5, br, ba, 0, t), B.fill()
       }
+      // [v39] 갓 흘린 신선한 방울 — 직후 몇 초 동안만 반짝 빛나는 듯하게
+      if (c39.t < 7) {
+        const fr = Math.max(0, 1 - c39.t / 7);
+        B.fillStyle = "rgba(150,34,26," + (.5 * fr * e).toFixed(3) + ")";
+        for (let bi = 0; bi < 2; bi++) B.beginPath(), B.ellipse(4 + bi * 6 - sk * 5, -4 + bi * 7, 1.6 + bi * .7, 1.1 + bi * .4, .4, 0, t), B.fill()
+      }
       B.restore()
     }
-    sa(t.x, t.y, t.ang, t.pal, t.cs || .68, t.seed, e, t.cop, t.pose)
+    sa(c39.x, c39.y, c39.ang, c39.pal, c39.cs || .68, c39.seed, e, c39.cop, c39.pose, corpseFlags39(c39))
   }
 
   // [v29] 쓰러짐 전용 모션(#12) — 죽음 즉시 시체가 아니라 서 있는 몸이 무너지는
@@ -1535,7 +1585,8 @@
       t: 0,
       seed: t.seed,
       cop: "cop" === t.kind,
-      pose: a(0, 3)
+      // [v39] 시체 외형 다양화(#3) — 포즈 6종(0~5)
+      pose: a(0, 5)
     })
   }
   function drawFall(e2) {

@@ -1202,10 +1202,15 @@
             }
             // [v32] 현장 주시 — 출동·수색 경찰은 이동 중에도 목표(현장) 방향을 주시한다.
             // 문을 돌아 접근하는 동안 시야각 게이트에 걸려 용의자를 계속 못 보던 문제 제거.
+            // [v39] 벽 너머 목표는 주시하지 않는다 — eo()가 t.ang로 실제 이동 방향을 만드는데
+            // v32 회전이 같은 t.ang를 반대 방향으로 되돌려 두 회전이 상쇄·레이칭되면서
+            // 경찰이 벽을 정면으로 밀고 그대로 미끄러졌다(사용자 보고: "안에 있는 주인공을
+            // 밖의 벽에서 비비며 벽을 인식 못함"의 주원인). 경로가 목표를 향해 이미 틀어지므로
+            // 시선이 어긋나는 문제는 없다.
             if (("respond" === c.state || "hunt" === c.state) && (go.level > 0 || go.tipT > 0)) {
               const fx32 = c.tx || go.ax,
                 fy32 = c.ty || go.ay;
-              isFinite(fx32) && isFinite(fy32) && (c.ang += r(c.ang, Math.atan2(fy32 - c.y, fx32 - c.x)) * i(6, t));
+              isFinite(fx32) && isFinite(fy32) && gaW(c.x, c.y, fx32, fy32) && (c.ang += r(c.ang, Math.atan2(fy32 - c.y, fx32 - c.x)) * i(6, t))
             }
           }
           // [v16] 시야 밖에서는 목격한 폭력 기억이 서서히 희석된다(잊음)
@@ -1573,6 +1578,9 @@
                   s(c.x, c.y, bt34.x, bt34.y) < 4900 && (c.lx = bt34.x, c.ly = bt34.y, c.lvx = 0, c.lvy = 0, blTrail30.splice(blTrail30.indexOf(bt34), 1), c.searchN = 0)
                 }
               }
+              // [v39] 문 통과 구출을 수색(hunt)에도 적용 — 기존엔 respond에만 있어
+              // 수색 단계로 넘어간 경찰은 안/밖을 오가며 벽을 비벼도 구출이 없었다.
+              exitHelp36(c, t);
               if (loTo(c, c.tx, c.ty, .85 * c.speed, t)) {
                 // [v32] 수색 스캔 단축 1.6~3s→1.1~2.1s·재스캔 쿨 7→5 — 수배자 수색 체감 개선
                 // [v36] 고수배 경계 단축 — 3성↑에선 두리번을 0.6~1.2초로 줄여 수색 템포를 올린다

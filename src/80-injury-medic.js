@@ -42,6 +42,8 @@
   let blTrail30 = [];
 
   function woundTick(t, dt) {
+    // [v39] 부상 신규 모션 2종 상태 갱신 — ①피격 흠칫 ②주기적 경련·주저앉음
+    injFx39(t, dt, injLv(t));
     if (t === Ua) {
       if (Ua.dead) return void(Ua._im = 1);
       const lv = injLv(Ua);
@@ -127,20 +129,62 @@
 
   // [v27b] woundBar(머리 위 체력바) 삭제 — 사용자 요청. 부상 표현은 ra()의 오혈·절뚝거림으로 대체
 
+  // [v39] 들것 모델링 개선(#6) — 프레임·바퀴·매트리스·담요·환자(팔 포함)를 각각 그린다.
+  // 기존엔 판+도형 머리뿐이어서 '인원이 실려 있다'는 느낌이 없었다.
+  // 로컬축: +x = 진행 방향(머리), -x = 대원 쪽(손잡이), y = 좌우.
   function drawStretcher(p) {
     const m = p.carriedBy;
     if (!m || m.dead) return;
     const a2 = m.fAng,
       x = m.x + Math.cos(a2) * 11,
-      y = m.y + Math.sin(a2) * 11;
+      y = m.y + Math.sin(a2) * 11,
+      un = p.pal.uni || "#dfe7ec",
+      sk = p.pal.skin || "#e6b892",
+      hr = p.pal.hair || "#2b2b30";
     B.save(), B.translate(x, y), B.rotate(a2);
-    B.fillStyle = "rgba(0,0,0,.18)", B.beginPath(), B.ellipse(0, 3.5, 17, 8, 0, 0, t), B.fill();
-    B.strokeStyle = "#8a929c", B.lineWidth = 2.2, B.beginPath(), B.moveTo(-14, -6.5), B.lineTo(-14, 6.5), B.moveTo(14, -6.5), B.lineTo(14, 6.5), B.stroke();
-    B.fillStyle = "#f4f6f2", f(B, -16, -7, 32, 14, 5), B.fill(), B.strokeStyle = "rgba(0,0,0,.28)", B.lineWidth = 1, f(B, -16, -7, 32, 14, 5), B.stroke();
-    B.fillStyle = "#d8362a", B.fillRect(-3.2, -5, 6.4, 10), B.fillRect(-5, -3.2, 10, 6.4);
-    B.fillStyle = p.pal.uni || "#c9c9c9", f(B, -10, -4.6, 15, 9.2, 4), B.fill();
-    B.fillStyle = p.pal.skin || "#e6b892", B.beginPath(), B.arc(8.6, 0, 3.6, 0, t), B.fill();
-    B.fillStyle = p.pal.hair || "#2b2b30", B.beginPath(), B.arc(7.2, 0, 3.4, .6, 2.5), B.fill();
+    // 지면 그림자
+    B.fillStyle = "rgba(0,0,0,.18)", B.beginPath(), B.ellipse(0, 4.5, 19, 9.5, 0, 0, t), B.fill();
+    // 바퀴 4개 + 다리
+    for (const wx of [-11.5, 11.5])
+      for (const wy of [-5.6, 5.6]) B.fillStyle = "#2a2d33", B.beginPath(), B.arc(wx, wy + 3.4, 2.6, 0, t), B.fill(), B.fillStyle = "#6a707a", B.beginPath(), B.arc(wx, wy + 3.4, 1.1, 0, t), B.fill();
+    // 프레임 — 좌우 사이드바와 양끝 손잡이 막대
+    B.strokeStyle = "#8a929c", B.lineWidth = 2.4, B.lineCap = "round";
+    B.beginPath(), B.moveTo(-14.5, -6.5), B.lineTo(14.5, -6.5), B.moveTo(-14.5, 6.5), B.lineTo(14.5, 6.5);
+    B.moveTo(-14.5, -6.5), B.lineTo(-14.5, 6.5), B.moveTo(14.5, -6.5), B.lineTo(14.5, 6.5), B.stroke();
+    // 손잡이 그립(대원이 잡는 부분)
+    B.strokeStyle = "#3a3f45", B.lineWidth = 3.4;
+    B.beginPath(), B.moveTo(-14.5, -5.4), B.lineTo(-14.5, 5.4), B.stroke();
+    B.strokeStyle = "#8a929c", B.lineWidth = 2;
+    B.beginPath(), B.moveTo(14.5, -4.6), B.lineTo(14.5, 4.6), B.stroke();
+    // 매트리스
+    B.fillStyle = "#f4f6f2", f(B, -13.6, -5.8, 27.2, 11.6, 4), B.fill();
+    B.strokeStyle = "rgba(0,0,0,.26)", B.lineWidth = 1, f(B, -13.6, -5.8, 27.2, 11.6, 4), B.stroke();
+    // 머리 베개
+    B.fillStyle = "#fbfcfd", f(B, 6.4, -5, 7.4, 10, 3.4), B.fill();
+    // 환자 — 발(담요 밖) → 담요 덮인 하반신 → 상체 → 팔 → 머리 순서
+    // 발
+    B.fillStyle = p.pal.pant || "#c9d2da", f(B, -13.4, -3.6, 3.2, 2.8, 1.2), B.fill(), f(B, -13.4, .8, 3.2, 2.8, 1.2), B.fill();
+    // 담요
+    B.fillStyle = "#cbd8e2", f(B, -10.8, -5.2, 13.6, 10.4, 3.6), B.fill();
+    B.fillStyle = "rgba(255,255,255,.45)", f(B, -10, -4.6, 5.6, 9.2, 3), B.fill();
+    B.fillStyle = "rgba(0,0,0,.07)", B.beginPath(), B.ellipse(-3.6, -2.2, 3.6, 2.2, .2, 0, t), B.fill(), B.beginPath(), B.ellipse(-4.6, 2.2, 3.4, 2, -.2, 0, t), B.fill();
+    B.fillStyle = "rgba(0,0,0,.06)", B.fillRect(1.4, -5.2, 1.6, 10.4);
+    // 담요 끝의 의료 표식
+    B.fillStyle = "#d8362a", B.fillRect(-9.4, -.7, 3.6, 1.4), B.fillRect(-8.7, -1.4, 1.4, 2.8);
+    // 상체(병원복)
+    B.fillStyle = un, f(B, -.6, -4.8, 9.4, 9.6, 3.6), B.fill();
+    B.fillStyle = "rgba(0,0,0,.08)", B.fillRect(.4, -4.8, 1.6, 9.6);
+    // 팔 — 담요 위에 포개진 두 팔
+    B.strokeStyle = un, B.lineWidth = 3.6, B.lineCap = "round";
+    B.beginPath(), B.moveTo(6.4, -3.4), B.lineTo(2.6, -4.4), B.lineTo(-2.4, -3.2), B.stroke();
+    B.beginPath(), B.moveTo(6.4, 3.4), B.lineTo(2.6, 4.4), B.lineTo(-2.4, 3.2), B.stroke();
+    B.fillStyle = sk, B.beginPath(), B.arc(-3.4, -3, 1.9, 0, t), B.fill(), B.beginPath(), B.arc(-3.4, 3, 1.9, 0, t), B.fill();
+    // 머리 — 베개 위, 눈은 감은 상태
+    B.save(), B.translate(10.6, 0), B.fillStyle = sk, B.beginPath(), B.ellipse(0, 0, 4.6, 4.2, 0, 0, t), B.fill();
+    B.fillStyle = hr, B.beginPath(), B.ellipse(-2.4, 0, 3.6, 4.4, 0, .55 * Math.PI, 1.45 * Math.PI, !0), B.closePath(), B.fill(), B.beginPath(), B.ellipse(-1.6, 0, 4.2, 4.6, 0, .5 * Math.PI, 1.5 * Math.PI), B.fill();
+    B.strokeStyle = "rgba(40,30,26,.7)", B.lineWidth = .8;
+    B.beginPath(), B.moveTo(1.6, -2), B.lineTo(3.2, -1.7), B.moveTo(1.6, 2), B.lineTo(3.2, 1.7), B.stroke();
+    B.restore();
     B.restore()
   }
 
@@ -159,6 +203,9 @@
 
   // 환자 구역 위험도 — "경찰 시스템이 이미 아는 적대 정보"를 그대로 사용한다:
   // 최근 총성(ua 기록)·교전 중 경찰(engage/hunt)·플레이어 적대 도ctrine(Eo/ko)·난동
+  // [v39] 구급 로직에서는 쓰지 않는다 — 출동·진입·처치를 위험도로 억제하던 장치를
+  // 전부 삭제하고 대원 스스로 판단하게 했다. 지금은 디버그 API
+  // __sandbox.med().danger 로 상황을 확인하는 용도로만 남겨 뒀다.
   function zoneDanger(x, y) {
     // [v35] 위험 판정 반경 축소 — 기존보다 관대해져 상황 초반에도 출동 가능
     if (tl - shotT < 3.5 && Math.hypot(x - shotX, y - shotY) < 260) return 1;
@@ -626,9 +673,10 @@
         best.claimed = u, u.req = best;
         u.car.mission = !1, u.car.sirenOn = !0, u.car.parked = !1;
         if (!u.st || "return" === u.st.stage) {
+          // [v39] safeT·waitT·forcedGo 삭제 — 위험도로 출동/진입을 억제하던 장치였다.
+          // 이제 구급대원이 현장에 도착하면 짧게 상황을 살핀 뒤 스스로 진입한다.
           u.st = {
             stage: "toStage",
-            safeT: 0,
             sp: null,
             dropTgt: null,
             meds: null,
@@ -636,10 +684,9 @@
             patLoaded: !1,
             rt: 0,
             badT: 0,
-            waitT: 0,
-            forcedGo: !1
+            assessT: 0
           }, ambSt = u.st, polSirenOn() || L.alarmStart("siren")
-        } else u.st.stage = "toStage", u.st.sp = null, u.st.safeT = 0, u.st.waitT = 0, u.st.forcedGo = !1, u.st.patLoaded = !1, ambSt = u.st;
+        } else u.st.stage = "toStage", u.st.sp = null, u.st.assessT = 0, u.st.patLoaded = !1, ambSt = u.st;
         Ml("구급차 출동!")
       }
     }
@@ -703,32 +750,23 @@
         S.sp || (S.sp = stagePoint(medReq.x, medReq.y));
         S.driveT = (S.driveT || 0) + dt;
         if (ambDrive(amb, S.sp.x, S.sp.y, dt, 85) || S.driveT > 26) {
-          amb.sirenOn = !1, polSirenOn() || L.alarmStop(), S.stage = "wait", S.safeT = 0, S.sp = null, S.driveT = 0;
-          Ml("구급차 위험 반경 밖 대기 — 상황 안정 대기 중")
+          // [v39] 위험 반경 밖 대기 삭제 — 현장에 도착하면 잠깐 상황을 살핀다
+          amb.sirenOn = !1, polSirenOn() || L.alarmStop(), S.stage = "wait", S.assessT = e(.7, 1.8), S.sp = null, S.driveT = 0;
+          Ml("현장 도착 — 구급대원 상황 판단 중")
         }
         break;
       case "wait":
-        // 위험도 임계값 이하 N초 유지 → 진입. 위험이 감지되면 카운터 리셋
-        zoneDanger(medReq.x, medReq.y) > 0 ? S.safeT = 0 : S.safeT += dt;
-        // [v30.1] 위독 환자 강제 진입 — 16초 대기 후에도 위험해도 총성이 6초 이상 없으면
-        // 환자를 버려두지 않는다(기존엔 wanted 플레이어가 근처에만 있어도 영구 대기).
-        S.waitT = (S.waitT || 0) + dt;
-        // [v35] 안전 판정 완화 — 6초→3.5초(범위도 축소), 강제 진입 16→10초.
-        // 상황 초반에도 구급대원이 투입될 수 있게 한다.
-        if (S.safeT >= 3.5) {
-          S.stage = "go", S.dropTgt = null, S.forcedGo = !1;
-          Ml("현장 안전 확인 — 구급대원 진입합니다")
-        } else if (S.waitT > 10 && injLv(p) === 2 && tl - shotT > 6) {
-          S.stage = "go", S.dropTgt = null, S.forcedGo = !0;
-          Ml("환자가 위독하다 — 위험을 무릅쓰고 진입합니다")
+        // [v39] 구급대원의 상황 판단 — 고정된 잠깐의 관찰 후 스스로 진입한다.
+        // 위험도(zoneDanger)가 카운터를 리셋해 대기 상태에 가두던 로직은 전부 삭제했다.
+        S.assessT = (S.assessT || 0) - dt;
+        if (S.assessT <= 0) {
+          S.stage = "go", S.dropTgt = null;
+          Ml("구급대원 진입 — 처치 시작")
         }
         break;
       case "go":
-        // [v30.1] 강제 진입 중엔 위험 재판정으로 재후퇴하지 않는다(무한 왕복 방지)
-        if (!S.forcedGo && zoneDanger(medReq.x, medReq.y) > 0) {
-          S.stage = "toStage", S.sp = null, S.safeT = 0, S.driveT = 0, amb.sirenOn = !1, polSirenOn() || L.alarmStop();
-          break
-        }
+        // [v39] 위험 재발 시 스테이징으로 되돌아가던 재후퇴 로직 삭제 —
+        // 이제 대원 본인이 위협을 받으면 자기 판단으로 후퇴한다(아래 treat의 bad 조건).
         // [v27b] 환자 이동 추적 — 도보 중상자가 부축점에서 260px 이상 멌면 부축점을 다시 잡는다.
         // 기존엔 캐시된 부축점에 도착해 대원을 내리므로, 환자가 흘러가면 멀린 곳에 정차했다.
         S.dropTgt && Math.hypot(medReq.x - S.dropTgt.x, medReq.y - S.dropTgt.y) > 260 && (S.dropTgt = null);
@@ -750,12 +788,13 @@
           break
         }
         const lead = S.meds && S.meds[0];
-        // [v27] 치료 중 지속 감시 — ① 환자 구역 위험 재발(총성·교전·적대 접근) ② 대원 이탈.
-        // 어느 쪽이든 1.2초 지속되면 처치를 중단하고 시민 대피 행동에 따라 후퇴한다.
-        const bad = (!S.forcedGo && zoneDanger(p.x, p.y) > 0) || !lead || lead.dead || lead.inAmb || !lead.medWork || lead.medWork.stop || "flee" === lead.state || "stun" === lead.state || "reporting" === lead.state || "resist" === lead.state;
+        // [v39] 응급처치 억제 삭제 — 환자 구역의 위험도(zoneDanger)로 처치를 중단하지 않는다.
+        // 이제 대원이 직접 위협을 받거나(도주·기절·저항·신고) 이미 이탈/사망한 경우에만
+        // 대원 자신의 판단으로 후퇴한다.
+        const bad = !lead || lead.dead || lead.inAmb || !lead.medWork || lead.medWork.stop || "flee" === lead.state || "stun" === lead.state || "reporting" === lead.state || "resist" === lead.state;
         S.badT = bad ? (S.badT || 0) + dt : 0;
         if (S.badT > 1.2) {
-          // 위험 재발·대원 이탈 → 처치 중단, 시민 대피 행동에 따라 후퇴
+          // 대원 이탈·피격 → 처치 중단, 시민 대피 행동에 따라 후퇴
           if (p.carriedBy) {
             const mm = p.carriedBy;
             p.carriedBy = null, p.x = mm.x, p.y = mm.y, p.downT = 2.2
@@ -763,8 +802,8 @@
           S.meds && S.meds.forEach(m => {
             m.dead || m.inAmb || fleeFrom(m, medReq.x, medReq.y)
           });
-          S.stage = "retreat", S.rt = 0, S.safeT = 0, S.badT = 0;
-          Ml("위험 재발! 구급대원 처치 중단·후퇴")
+          S.stage = "retreat", S.rt = 0, S.badT = 0;
+          Ml("구급대원이 위협을 느꼈습니다 — 잠시 후퇴합니다")
         }
         break
       }
@@ -777,7 +816,7 @@
             m.inAmb = !0, m.inAmbCar = amb, m.medWork = null
           }), S.meds = null;
           if (p.dead) return void abortUnit(u, !1);
-          S.stage = "toStage", S.sp = null, S.safeT = 0;
+          S.stage = "toStage", S.sp = null;
           medReq.x = p.x, medReq.y = p.y
         }
         break
