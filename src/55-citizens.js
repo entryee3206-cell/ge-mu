@@ -705,6 +705,7 @@
       dead: !1,
       deadT: 0,
       hurtT: 0,
+      hurtDir: 0,
       foods: [],
       fslot: -1,
       graceT: 0,

@@ -70,6 +70,9 @@
       spr: "#26262a", drag: 1.2, ph: e(0, t)
     });
     Za.kx += e(-14, 14) * (big ? 1.6 : 1), Za.ky += e(-14, 14) * (big ? 1.6 : 1), xg(t2, e2, big ? 620 : 480);
+    // [v38] 전면 백색 플래시 — 폭발이 월드 파티클로만 연출돼 '가까이 터졌다'는 체감이 약했다.
+    // 거리에 비례해 강도를 주고, 화면이 꽉 차는 근접 폭발일수록 세게 번쩍인다.
+    window.scrFlash38 = Math.max(window.scrFlash38 || 0, l(1 - Math.hypot(t2 - Ua.x, e2 - Ua.y) / 460, 0, 1) * (big ? .8 : .6));
     for (let i2 = 0; i2 < 26; i2++) {
       const a2 = e(0, t),
         n2 = e(120, 420);
@@ -140,7 +143,13 @@
             return L.thud(0, .55), void(Ua.st <= 2 && (Ua.guard = !1, Ml("가드가 무너졌다!")))
           }
         }
-        Ua.armor && "melee" !== l && (Ua.armor.hp -= t * .8, t *= "boom" === l ? .8 : .42, Ua.armor.hp <= 0 && (Ua.armor = null, Ml("방탄복이 파손됐다!"))), Ua.hp -= t, Ua.hurtT = .25, Ja = Math.min(1, Ja + .3), v.push({
+        Ua.armor && "melee" !== l && (Ua.armor.hp -= t * .8, t *= "boom" === l ? .8 : .42, Ua.armor.hp <= 0 && (Ua.armor = null, Ml("방탄복이 파손됐다!"))), Ua.hp -= t, Ua.hurtT = .25,
+        // [v38] 피격 방향 — 렌더링이 이 각도를 읽어 화면 가장자리에 지시 플래시를 그린다.
+        // 기존엔 알 수 없는 방향의 공격을 '전체 화면 빨강 0.25초'로만 알아차렸다.
+        Number.isFinite(a) && (Ua.hurtDir = a),
+        // [v38] 피격 히트스톱 — 적을 맞힐 때만 Qa(슬로우)가 걸려 내가 맞을 땐 무반응이었다.
+        Qa = Math.max(Qa, Math.min(.06, .02 + .0016 * t)),
+        Ja = Math.min(1, Ja + .3), v.push({
           x: Ua.x + e(-4, 4),
           y: Ua.y + e(-4, 4),
           r: e(2, 4),
@@ -148,7 +157,12 @@
           a: .4,
           age: 0,
           fade: 20
-        }), L.hurt(0, 1), Ua.robT >= 0 && jl(), Ua.hp < 1 && (Ua.hp = 0, Ua.dead = !0, Ua.deadT = 0, Ua.guard = !1, Ua.aiming = !1, ul.classList.add("on"), L.scream(0, 1))
+        }), L.hurt(0, 1), Ua.robT >= 0 && jl(), Ua.hp < 1 && (Ua.hp = 0, Ua.dead = !0, Ua.deadT = 0, Ua.guard = !1, Ua.aiming = !1,
+        // [v38] 사망 오버레이를 즉시 팝하지 않는다 — 기존엔 죽은 순간 88% 불투명 검정으로
+        // 튕겨 '무엇에 맞아 죽었는지'를 한 프레임도 못 봤다. 0.45초 뒤 페이드 인으로 바꿔
+        // 죽음의 원인(위치·가해자)을 볼 시간을 준다. (deadT는 그대로 2.6초 유지)
+        setTimeout(() => { Ua.dead && ul.classList.add("on") }, 450),
+        L.scream(0, 1))
       }
   }
   window.addEventListener("keydown", t => {

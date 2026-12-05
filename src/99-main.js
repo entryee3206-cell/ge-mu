@@ -104,11 +104,18 @@
     console.error("[프레임 오류]", er && (er.stack || er.message) || er);
     tl - (window._feT || -9) > 2 && (window._feT = tl, Ml("오류 발생 — F12 콘솔 확인: " + (er && er.message || er)))
   };
+  // [v38] 카메라 흔드림 노이즈 상태 — 매 프레임 독립 랜덤(백색소음)을 지수 스무딩해
+  // '쿵'하는 임펄스로 보이게 한다. 렌더 루프보다 먼저 선언해야 TDZ에 걸리지 않는다.
+  let shkA = 0,
+    shkB = 0;
+  // [v38] 폭발 전면 플래시 강도(0~1) — 가까운 폭발이 화면을 백색으로 번쩍이게 한다.
+  // 감쇠는 게임 타임스케일을 따르므로 일시정지·슬로우에도 일관된다. 플레이어는 explodeGrenade()에서 부여.
+  window.scrFlash38 = 0;
   requestAnimationFrame(function e(a) {
     requestAnimationFrame(e);
     try {
     let i = Math.min((a - Zn) / 1e3, 1 / 30);
-    if (Zn = a, i *= window.__ts || 1, el && !al) {
+    if (Zn = a, i *= window.__ts || 1, window.scrFlash38 > 0 && (window.scrFlash38 = Math.max(0, window.scrFlash38 - (el && !al ? i * 4.6 : i * 1.2))), el && !al) {
       let t = i;
       Qa > 0 && (Qa -= i, t = .12 * i), tl += t, Mn += t, Un(t)
     }! function() {
@@ -116,9 +123,14 @@
         const t = tl;
         ta = ea < 0 ? 1 / 60 : l(t - ea, .001, .05), ea = t
       }
-      const e = Ja * Ja,
-        a = (2 * Math.random() - 1) * e * 14 / _n,
-        i = (2 * Math.random() - 1) * e * 14 / _n,
+      const e = Ja * Ja;
+      // [v38] 흔들림 스무딩 — 기존엔 매 프레임 (2*random-1)로 완전 독립이라 60Hz 백색소음이라
+      // '쿵'하는 임펄스가 아니라 '떨림/삐그덕'으로 보였다. 지수 이동평균으로 프레임 간 상관을
+      // 줘서 한 번 흔들리면 이어지는 임팩트가 되게 한다. 진폭은 분산 손실을 보정해 14→24.
+      shkA += ((2 * Math.random() - 1) - shkA) * .32;
+      shkB += ((2 * Math.random() - 1) - shkB) * .32;
+      const a = shkA * e * 24 / _n,
+        i = shkB * e * 24 / _n,
         r = Za.x + Za.kx + a,
         s = Za.y + Za.ky + i,
         f = H / (2 * _n) + 110,
@@ -270,13 +282,18 @@
           }
           B.globalAlpha = 1;
           for (const n of Xt) n.x < e || n.x > l || n.y < a || n.y > o || (B.fillStyle = "rgba(0,0,0,.22)", B.beginPath(), B.ellipse(n.x + 4, n.y + 5, 9, 5, 0, 0, t), B.fill(), B.fillStyle = "#55555c", B.beginPath(), B.arc(n.x, n.y, 11, 0, t), B.fill(), B.strokeStyle = "#3a3a40", B.lineWidth = 1.6, B.beginPath(), B.arc(n.x, n.y, 11, 0, t), B.stroke(), B.beginPath(), B.arc(n.x, n.y, 6.5, 0, t), B.stroke());
-          B.globalCompositeOperation = "difference", B.fillStyle = "#fff";
+          // [v38] 탄흔 블렌드 수정 — 기존엔 difference + 흰색이라 밝은 콘크리트에선 검게,
+          // 어두운 아스팔트/주차장에선 되려 밝아지는 '이물질 점'으로 보였다(재질에 따라 뒤집힘).
+          // 이제 항상 어두운 구멍처럼 보이는 source-over로 통일한다.
+          B.globalCompositeOperation = "source-over";
           for (const n of b) {
             if (n.x < e || n.x > l || n.y < a || n.y > o) continue;
             const i = n.age > 14 ? Math.max(0, 1 - (n.age - 14) / 4) : 1;
-            i <= 0 || (B.globalAlpha = .9 * i, B.beginPath(), B.arc(n.x, n.y, 1.9 * n.s, 0, t), B.fill())
+            if (i <= 0) continue;
+            B.globalAlpha = .9 * i, B.fillStyle = "rgba(16,14,12,.72)", B.beginPath(), B.arc(n.x, n.y, 1.9 * n.s, 0, t), B.fill(),
+            B.globalAlpha = .5 * i, B.fillStyle = "rgba(0,0,0,.55)", B.beginPath(), B.arc(n.x, n.y, 1.1 * n.s, 0, t), B.fill()
           }
-          B.globalAlpha = 1, B.globalCompositeOperation = "source-over";
+          B.globalAlpha = 1;
           for (const t of u) {
             if (t.x < e || t.x > l || t.y < a || t.y > o) continue;
             const n = "mag" === t.kind,
@@ -549,11 +566,38 @@
           }
         }(r, s),
         function() {
-          if (B.setTransform(O, 0, 0, O, 0, 0), Ua.hurtT > 0 && (B.fillStyle = "rgba(180,40,30," + 1.4 * Ua.hurtT + ")", B.fillRect(0, 0, H, z)), Ua.taserT > 0) {
+          if (B.setTransform(O, 0, 0, O, 0, 0), Ua.hurtT > 0 && (B.fillStyle = "rgba(180,40,30," + 1.4 * Ua.hurtT + ")", B.fillRect(0, 0, H, z)),
+          // [v38] 피격 방향 지시 플래시 — 맞은 방향의 화면 가장자리로 흐르는 붉은 그라디언트.
+          // (기존: 전체 화면 빨강만으로 '어디서 맞았는지' 알 수 없었다. hurtDir는 월드 좌표 각.)
+          Ua.hurtT > 0 && 0 !== Ua.hurtDir && function() {
+            const dx = Math.cos(Ua.hurtDir), dy = Math.sin(Ua.hurtDir),
+              rad = Math.max(H, z) / _n * .62,
+              a2 = l(Ua.hurtT / .25, 0, 1);
+            const g2 = B.createLinearGradient(Ua.x, Ua.y, Ua.x + dx * rad, Ua.y + dy * rad);
+            g2.addColorStop(0, "rgba(255,60,44,0)"), g2.addColorStop(1, "rgba(255,70,50," + (.62 * a2).toFixed(3) + ")"),
+            B.save(), B.fillStyle = g2, B.fillRect(0, 0, H, z), B.restore()
+          }(),
+          Ua.taserT > 0) {
             const t = l(Ua.taserT / 2.8, 0, 1);
             B.fillStyle = "rgba(255,225,60," + (.14 * t).toFixed(3) + ")", B.fillRect(0, 0, H, z), B.strokeStyle = "rgba(255,235,110," + (t * (.4 + .3 * Math.sin(40 * tl))).toFixed(3) + ")", B.lineWidth = 6, B.strokeRect(3, 3, H - 6, z - 6)
           }
+          // [v38] 폭발 전면 플래시 — 근접 폭발의 충격을 화면 자체로 준다(위에서부터 덮어야 가장 크게 보임).
+          if (window.scrFlash38 > 0) B.fillStyle = "rgba(255,252,240," + Math.min(1, window.scrFlash38).toFixed(3) + ")", B.fillRect(0, 0, H, z);
           if (al) return;
+          // [v38] 저체력 비네트 — 기존엔 체력바 애니메이션만 있어 '위험'을 화면 자체로 못 느꼈다.
+          // 체력 30% 미만에서 가장자리가 붉게 맥박치고, 15% 미만이면 강도를 올린다.
+          // (al 일시정지 중에는 그리지 않는다 — 다른 화면 오버레이와 동일 정책)
+          if (!Ua.dead) {
+            const hpR = Ua.hp / Ua.maxHp;
+            if (hpR < .3) {
+              const sev = l((.3 - hpR) / .3, 0, 1),
+                pw = .5 + .5 * Math.sin(tl * 5.2),
+                a3 = (.16 + .3 * sev) * (.55 + .45 * pw);
+              const g3 = B.createRadialGradient(H / 2, z / 2, Math.min(H, z) * (.3 - .16 * sev), H / 2, z / 2, Math.max(H, z) * .74);
+              g3.addColorStop(0, "rgba(150,20,14,0)"), g3.addColorStop(1, "rgba(150,20,14," + a3.toFixed(3) + ")"),
+              B.fillStyle = g3, B.fillRect(0, 0, H, z)
+            }
+          }
           // [v21] 조준선(레이저) UI 제거 — 조준은 바라보는 방향으로 판정된다
           const e = (Ua.x - (Za.x + Za.kx)) * _n + H / 2,
             a = (Ua.y - (Za.y + Za.ky)) * _n + z / 2,

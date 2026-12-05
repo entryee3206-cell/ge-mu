@@ -113,7 +113,7 @@ body.touch #chatlog{bottom:196px}
 }
 /* [v38] 긴 프롬프트가 좌우로 잘리지 않게 함 — 기존엔 white-space:nowrap + max-width 부재 */
 #prompt{max-width:min(86vw,520px);white-space:normal;text-align:center;line-height:1.45}
-#keypad{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(10,10,12,.42);z-index:45}#keypad.on{display:flex}#kpPanel{width:252px;background:#1b1e24;border:2px solid #0c0e12;border-radius:8px;padding:15px 17px 13px;color:#dfe3ea;text-align:center;box-shadow:0 14px 40px rgba(0,0,0,.45)}#kpTitle{font-size:12px;letter-spacing:3px;opacity:.85}#kpDisp{margin:11px 0;font-size:22px;letter-spacing:9px;background:#0c0e12;border-radius:4px;padding:7px 0;min-height:32px;color:#7fe08a;font-weight:700}#kpDisp.err{animation:kpshake .32s;color:#e86868}@keyframes kpshake{25%{transform:translateX(-6px)}50%{transform:translateX(6px)}75%{transform:translateX(-3px)}}#kpGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}#kpGrid button{padding:9px 0;font-size:14px;font-weight:700;background:#2a2f3a;color:#dfe3ea;border:1px solid #14161c;border-radius:4px;cursor:pointer;font-family:inherit}#kpGrid button:hover{background:#39404e}#kpHint{margin-top:10px;font-size:10px;opacity:.5;letter-spacing:1px}#shop{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(20,20,20,.28);z-index:30}#shop.on{display:flex}#shopPanel{width:410px;max-height:78vh;overflow:auto;background:#faf8f3;border:2px solid #141414;border-radius:6px;padding:16px 18px;box-shadow:0 14px 40px rgba(0,0,0,.3)}#shopTitle{font-size:16px;font-weight:700;letter-spacing:3px}#shopMoney{font-size:12px;opacity:.7;margin:4px 0 10px;letter-spacing:1px}.sitem{display:flex;align-items:center;justify-content:space-between;padding:9px 10px;border:1px solid rgba(0,0,0,.22);border-radius:4px;margin-bottom:7px;cursor:pointer;background:#fff}.sitem:hover{background:rgba(0,0,0,.055)}.sitem .nm{font-size:12.5px;font-weight:700}.sitem .ds{font-size:10px;opacity:.6;margin-top:2px}.sitem .pr{font-size:12.5px;font-weight:700;white-space:nowrap;margin-left:10px}.sitem.owned{opacity:.45;pointer-events:none}#shopClose{text-align:center;font-size:11px;letter-spacing:2px;opacity:.6;margin-top:10px;cursor:pointer}#death{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;background:rgba(10,10,12,.88);color:#eee;z-index:40}#death.on{display:flex !important}#death h1{font-size:24px;letter-spacing:8px;margin:0}#death p{font-size:12px;opacity:.6;letter-spacing:2px}#jail{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;background:rgba(12,18,34,.9);color:#dfe6f2;z-index:40}#jail.on{display:flex !important}#jail h1{font-size:24px;letter-spacing:8px;margin:0;color:#8fb2e8}#jail p{font-size:12px;opacity:.65;letter-spacing:2px}
+#keypad{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(10,10,12,.42);z-index:45}#keypad.on{display:flex}#kpPanel{width:252px;background:#1b1e24;border:2px solid #0c0e12;border-radius:8px;padding:15px 17px 13px;color:#dfe3ea;text-align:center;box-shadow:0 14px 40px rgba(0,0,0,.45)}#kpTitle{font-size:12px;letter-spacing:3px;opacity:.85}#kpDisp{margin:11px 0;font-size:22px;letter-spacing:9px;background:#0c0e12;border-radius:4px;padding:7px 0;min-height:32px;color:#7fe08a;font-weight:700}#kpDisp.err{animation:kpshake .32s;color:#e86868}@keyframes kpshake{25%{transform:translateX(-6px)}50%{transform:translateX(6px)}75%{transform:translateX(-3px)}}#kpGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}#kpGrid button{padding:9px 0;font-size:14px;font-weight:700;background:#2a2f3a;color:#dfe3ea;border:1px solid #14161c;border-radius:4px;cursor:pointer;font-family:inherit}#kpGrid button:hover{background:#39404e}#kpHint{margin-top:10px;font-size:10px;opacity:.5;letter-spacing:1px}#shop{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(20,20,20,.28);z-index:30}#shop.on{display:flex}#shopPanel{width:410px;max-height:78vh;overflow:auto;background:#faf8f3;border:2px solid #141414;border-radius:6px;padding:16px 18px;box-shadow:0 14px 40px rgba(0,0,0,.3)}#shopTitle{font-size:16px;font-weight:700;letter-spacing:3px}#shopMoney{font-size:12px;opacity:.7;margin:4px 0 10px;letter-spacing:1px}.sitem{display:flex;align-items:center;justify-content:space-between;padding:9px 10px;border:1px solid rgba(0,0,0,.22);border-radius:4px;margin-bottom:7px;cursor:pointer;background:#fff}.sitem:hover{background:rgba(0,0,0,.055)}.sitem .nm{font-size:12.5px;font-weight:700}.sitem .ds{font-size:10px;opacity:.6;margin-top:2px}.sitem .pr{font-size:12.5px;font-weight:700;white-space:nowrap;margin-left:10px}.sitem.owned{opacity:.45;pointer-events:none}#shopClose{text-align:center;font-size:11px;letter-spacing:2px;opacity:.6;margin-top:10px;cursor:pointer}#death{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;background:rgba(10,10,12,.88);color:#eee;z-index:40;opacity:0;visibility:hidden;transition:opacity .55s ease,visibility 0s linear .55s}#death.on{opacity:1;visibility:visible;transition:opacity .55s ease,visibility 0s}#death h1{font-size:24px;letter-spacing:8px;margin:0}#death p{font-size:12px;opacity:.6;letter-spacing:2px}#jail{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;background:rgba(12,18,34,.9);color:#dfe6f2;z-index:40;opacity:0;visibility:hidden;transition:opacity .55s ease,visibility 0s linear .55s}#jail.on{opacity:1;visibility:visible;transition:opacity .55s ease,visibility 0s}#jail h1{font-size:24px;letter-spacing:8px;margin:0;color:#8fb2e8}#jail p{font-size:12px;opacity:.65;letter-spacing:2px}
 </style>
 <style>
 /* [v18] 모바일 조작 UI — 조이스틱 + 버튼 */
@@ -5424,6 +5424,7 @@ body.touch #slots{bottom:198px}
       dead: !1,
       deadT: 0,
       hurtT: 0,
+      hurtDir: 0,
       foods: [],
       fslot: -1,
       graceT: 0,
@@ -6939,6 +6940,9 @@ body.touch #slots{bottom:198px}
       spr: "#26262a", drag: 1.2, ph: e(0, t)
     });
     Za.kx += e(-14, 14) * (big ? 1.6 : 1), Za.ky += e(-14, 14) * (big ? 1.6 : 1), xg(t2, e2, big ? 620 : 480);
+    // [v38] 전면 백색 플래시 — 폭발이 월드 파티클로만 연출돼 '가까이 터졌다'는 체감이 약했다.
+    // 거리에 비례해 강도를 주고, 화면이 꽉 차는 근접 폭발일수록 세게 번쩍인다.
+    window.scrFlash38 = Math.max(window.scrFlash38 || 0, l(1 - Math.hypot(t2 - Ua.x, e2 - Ua.y) / 460, 0, 1) * (big ? .8 : .6));
     for (let i2 = 0; i2 < 26; i2++) {
       const a2 = e(0, t),
         n2 = e(120, 420);
@@ -7009,7 +7013,13 @@ body.touch #slots{bottom:198px}
             return L.thud(0, .55), void(Ua.st <= 2 && (Ua.guard = !1, Ml("가드가 무너졌다!")))
           }
         }
-        Ua.armor && "melee" !== l && (Ua.armor.hp -= t * .8, t *= "boom" === l ? .8 : .42, Ua.armor.hp <= 0 && (Ua.armor = null, Ml("방탄복이 파손됐다!"))), Ua.hp -= t, Ua.hurtT = .25, Ja = Math.min(1, Ja + .3), v.push({
+        Ua.armor && "melee" !== l && (Ua.armor.hp -= t * .8, t *= "boom" === l ? .8 : .42, Ua.armor.hp <= 0 && (Ua.armor = null, Ml("방탄복이 파손됐다!"))), Ua.hp -= t, Ua.hurtT = .25,
+        // [v38] 피격 방향 — 렌더링이 이 각도를 읽어 화면 가장자리에 지시 플래시를 그린다.
+        // 기존엔 알 수 없는 방향의 공격을 '전체 화면 빨강 0.25초'로만 알아차렸다.
+        Number.isFinite(a) && (Ua.hurtDir = a),
+        // [v38] 피격 히트스톱 — 적을 맞힐 때만 Qa(슬로우)가 걸려 내가 맞을 땐 무반응이었다.
+        Qa = Math.max(Qa, Math.min(.06, .02 + .0016 * t)),
+        Ja = Math.min(1, Ja + .3), v.push({
           x: Ua.x + e(-4, 4),
           y: Ua.y + e(-4, 4),
           r: e(2, 4),
@@ -7017,7 +7027,12 @@ body.touch #slots{bottom:198px}
           a: .4,
           age: 0,
           fade: 20
-        }), L.hurt(0, 1), Ua.robT >= 0 && jl(), Ua.hp < 1 && (Ua.hp = 0, Ua.dead = !0, Ua.deadT = 0, Ua.guard = !1, Ua.aiming = !1, ul.classList.add("on"), L.scream(0, 1))
+        }), L.hurt(0, 1), Ua.robT >= 0 && jl(), Ua.hp < 1 && (Ua.hp = 0, Ua.dead = !0, Ua.deadT = 0, Ua.guard = !1, Ua.aiming = !1,
+        // [v38] 사망 오버레이를 즉시 팝하지 않는다 — 기존엔 죽은 순간 88% 불투명 검정으로
+        // 튕겨 '무엇에 맞아 죽었는지'를 한 프레임도 못 봤다. 0.45초 뒤 페이드 인으로 바꿔
+        // 죽음의 원인(위치·가해자)을 볼 시간을 준다. (deadT는 그대로 2.6초 유지)
+        setTimeout(() => { Ua.dead && ul.classList.add("on") }, 450),
+        L.scream(0, 1))
       }
   }
   window.addEventListener("keydown", t => {
@@ -11556,7 +11571,7 @@ body.touch #slots{bottom:198px}
               } else "sewerExit" === t.type && (Ua.x = t.e.mx, Ua.y = t.e.my, Ua.vx = Ua.vy = 0, Za.x = Ua.x, Za.y = Ua.y, L.door(), Ml("지상으로 올라왔다"))
             } else hn();
           var a
-        }(E)), C.reduce((t, e) => t + (e.grabbing && !e.dead ? 1 : 0), 0) > 0 && !Ua.dead && Al("경찰에게 붙잡혔다! [이동키 연타] 저항 — 멈추면 구속된다", null), Ua.talkWith && Al(`대화 중 — ${Ua.talkWith.nm} (이동하면 끊긴다)`, null), Ja = Math.max(0, Ja - 2.2 * t), Za.kx *= Math.exp(-12 * t), Za.ky *= Math.exp(-12 * t), v30Tick(t), Tl()
+        }(E)), C.reduce((t, e) => t + (e.grabbing && !e.dead ? 1 : 0), 0) > 0 && !Ua.dead && Al("경찰에게 붙잡혔다! [이동키 연타] 저항 — 멈추면 구속된다", null), Ua.talkWith && Al(`대화 중 — ${Ua.talkWith.nm} (이동하면 끊긴다)`, null), Za.kx *= Math.exp(-12 * t), Za.ky *= Math.exp(-12 * t), v30Tick(t), Tl()
       }(f),
       function(o) {
         for (let n = R.length - 1; n >= 0; n--) {
@@ -13571,11 +13586,18 @@ body.touch #slots{bottom:198px}
     console.error("[프레임 오류]", er && (er.stack || er.message) || er);
     tl - (window._feT || -9) > 2 && (window._feT = tl, Ml("오류 발생 — F12 콘솔 확인: " + (er && er.message || er)))
   };
+  // [v38] 카메라 흔드림 노이즈 상태 — 매 프레임 독립 랜덤(백색소음)을 지수 스무딩해
+  // '쿵'하는 임펄스로 보이게 한다. 렌더 루프보다 먼저 선언해야 TDZ에 걸리지 않는다.
+  let shkA = 0,
+    shkB = 0;
+  // [v38] 폭발 전면 플래시 강도(0~1) — 가까운 폭발이 화면을 백색으로 번쩍이게 한다.
+  // 감쇠는 게임 타임스케일을 따르므로 일시정지·슬로우에도 일관된다. 플레이어는 explodeGrenade()에서 부여.
+  window.scrFlash38 = 0;
   requestAnimationFrame(function e(a) {
     requestAnimationFrame(e);
     try {
     let i = Math.min((a - Zn) / 1e3, 1 / 30);
-    if (Zn = a, i *= window.__ts || 1, el && !al) {
+    if (Zn = a, i *= window.__ts || 1, window.scrFlash38 > 0 && (window.scrFlash38 = Math.max(0, window.scrFlash38 - (el && !al ? i * 4.6 : i * 1.2))), el && !al) {
       let t = i;
       Qa > 0 && (Qa -= i, t = .12 * i), tl += t, Mn += t, Un(t)
     }! function() {
@@ -13583,9 +13605,14 @@ body.touch #slots{bottom:198px}
         const t = tl;
         ta = ea < 0 ? 1 / 60 : l(t - ea, .001, .05), ea = t
       }
-      const e = Ja * Ja,
-        a = (2 * Math.random() - 1) * e * 14 / _n,
-        i = (2 * Math.random() - 1) * e * 14 / _n,
+      const e = Ja * Ja;
+      // [v38] 흔들림 스무딩 — 기존엔 매 프레임 (2*random-1)로 완전 독립이라 60Hz 백색소음이라
+      // '쿵'하는 임펄스가 아니라 '떨림/삐그덕'으로 보였다. 지수 이동평균으로 프레임 간 상관을
+      // 줘서 한 번 흔들리면 이어지는 임팩트가 되게 한다. 진폭은 분산 손실을 보정해 14→24.
+      shkA += ((2 * Math.random() - 1) - shkA) * .32;
+      shkB += ((2 * Math.random() - 1) - shkB) * .32;
+      const a = shkA * e * 24 / _n,
+        i = shkB * e * 24 / _n,
         r = Za.x + Za.kx + a,
         s = Za.y + Za.ky + i,
         f = H / (2 * _n) + 110,
@@ -13737,13 +13764,18 @@ body.touch #slots{bottom:198px}
           }
           B.globalAlpha = 1;
           for (const n of Xt) n.x < e || n.x > l || n.y < a || n.y > o || (B.fillStyle = "rgba(0,0,0,.22)", B.beginPath(), B.ellipse(n.x + 4, n.y + 5, 9, 5, 0, 0, t), B.fill(), B.fillStyle = "#55555c", B.beginPath(), B.arc(n.x, n.y, 11, 0, t), B.fill(), B.strokeStyle = "#3a3a40", B.lineWidth = 1.6, B.beginPath(), B.arc(n.x, n.y, 11, 0, t), B.stroke(), B.beginPath(), B.arc(n.x, n.y, 6.5, 0, t), B.stroke());
-          B.globalCompositeOperation = "difference", B.fillStyle = "#fff";
+          // [v38] 탄흔 블렌드 수정 — 기존엔 difference + 흰색이라 밝은 콘크리트에선 검게,
+          // 어두운 아스팔트/주차장에선 되려 밝아지는 '이물질 점'으로 보였다(재질에 따라 뒤집힘).
+          // 이제 항상 어두운 구멍처럼 보이는 source-over로 통일한다.
+          B.globalCompositeOperation = "source-over";
           for (const n of b) {
             if (n.x < e || n.x > l || n.y < a || n.y > o) continue;
             const i = n.age > 14 ? Math.max(0, 1 - (n.age - 14) / 4) : 1;
-            i <= 0 || (B.globalAlpha = .9 * i, B.beginPath(), B.arc(n.x, n.y, 1.9 * n.s, 0, t), B.fill())
+            if (i <= 0) continue;
+            B.globalAlpha = .9 * i, B.fillStyle = "rgba(16,14,12,.72)", B.beginPath(), B.arc(n.x, n.y, 1.9 * n.s, 0, t), B.fill(),
+            B.globalAlpha = .5 * i, B.fillStyle = "rgba(0,0,0,.55)", B.beginPath(), B.arc(n.x, n.y, 1.1 * n.s, 0, t), B.fill()
           }
-          B.globalAlpha = 1, B.globalCompositeOperation = "source-over";
+          B.globalAlpha = 1;
           for (const t of u) {
             if (t.x < e || t.x > l || t.y < a || t.y > o) continue;
             const n = "mag" === t.kind,
@@ -14016,11 +14048,38 @@ body.touch #slots{bottom:198px}
           }
         }(r, s),
         function() {
-          if (B.setTransform(O, 0, 0, O, 0, 0), Ua.hurtT > 0 && (B.fillStyle = "rgba(180,40,30," + 1.4 * Ua.hurtT + ")", B.fillRect(0, 0, H, z)), Ua.taserT > 0) {
+          if (B.setTransform(O, 0, 0, O, 0, 0), Ua.hurtT > 0 && (B.fillStyle = "rgba(180,40,30," + 1.4 * Ua.hurtT + ")", B.fillRect(0, 0, H, z)),
+          // [v38] 피격 방향 지시 플래시 — 맞은 방향의 화면 가장자리로 흐르는 붉은 그라디언트.
+          // (기존: 전체 화면 빨강만으로 '어디서 맞았는지' 알 수 없었다. hurtDir는 월드 좌표 각.)
+          Ua.hurtT > 0 && 0 !== Ua.hurtDir && function() {
+            const dx = Math.cos(Ua.hurtDir), dy = Math.sin(Ua.hurtDir),
+              rad = Math.max(H, z) / _n * .62,
+              a2 = l(Ua.hurtT / .25, 0, 1);
+            const g2 = B.createLinearGradient(Ua.x, Ua.y, Ua.x + dx * rad, Ua.y + dy * rad);
+            g2.addColorStop(0, "rgba(255,60,44,0)"), g2.addColorStop(1, "rgba(255,70,50," + (.62 * a2).toFixed(3) + ")"),
+            B.save(), B.fillStyle = g2, B.fillRect(0, 0, H, z), B.restore()
+          }(),
+          Ua.taserT > 0) {
             const t = l(Ua.taserT / 2.8, 0, 1);
             B.fillStyle = "rgba(255,225,60," + (.14 * t).toFixed(3) + ")", B.fillRect(0, 0, H, z), B.strokeStyle = "rgba(255,235,110," + (t * (.4 + .3 * Math.sin(40 * tl))).toFixed(3) + ")", B.lineWidth = 6, B.strokeRect(3, 3, H - 6, z - 6)
           }
+          // [v38] 폭발 전면 플래시 — 근접 폭발의 충격을 화면 자체로 준다(위에서부터 덮어야 가장 크게 보임).
+          if (window.scrFlash38 > 0) B.fillStyle = "rgba(255,252,240," + Math.min(1, window.scrFlash38).toFixed(3) + ")", B.fillRect(0, 0, H, z);
           if (al) return;
+          // [v38] 저체력 비네트 — 기존엔 체력바 애니메이션만 있어 '위험'을 화면 자체로 못 느꼈다.
+          // 체력 30% 미만에서 가장자리가 붉게 맥박치고, 15% 미만이면 강도를 올린다.
+          // (al 일시정지 중에는 그리지 않는다 — 다른 화면 오버레이와 동일 정책)
+          if (!Ua.dead) {
+            const hpR = Ua.hp / Ua.maxHp;
+            if (hpR < .3) {
+              const sev = l((.3 - hpR) / .3, 0, 1),
+                pw = .5 + .5 * Math.sin(tl * 5.2),
+                a3 = (.16 + .3 * sev) * (.55 + .45 * pw);
+              const g3 = B.createRadialGradient(H / 2, z / 2, Math.min(H, z) * (.3 - .16 * sev), H / 2, z / 2, Math.max(H, z) * .74);
+              g3.addColorStop(0, "rgba(150,20,14,0)"), g3.addColorStop(1, "rgba(150,20,14," + a3.toFixed(3) + ")"),
+              B.fillStyle = g3, B.fillRect(0, 0, H, z)
+            }
+          }
           // [v21] 조준선(레이저) UI 제거 — 조준은 바라보는 방향으로 판정된다
           const e = (Ua.x - (Za.x + Za.kx)) * _n + H / 2,
             a = (Ua.y - (Za.y + Za.ky)) * _n + z / 2,
