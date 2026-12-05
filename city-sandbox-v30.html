@@ -3158,9 +3158,13 @@ body.touch #slots{bottom:198px}
     if ((c.exitT36 > 2.2 || c.doorT36 > 6) && (!c.exitCd36 || tl - c.exitCd36 > 5)) {
       if (dp36 && Math.hypot(c.x - dp36.o.x, c.y - dp36.o.y) < 520 && !Ua.dead) {
         const tgt = inside36 ? dp36.o : dp36.i;
+        // [v36b v2] 구출 목표를 문 접근점보다 50px 더 바깥/안쪽으로 — 접근점 자체는 문턱 위라
+        // 직후 재탐색한 path[0]이 다시 경계 안쪽이 되어 인/아웃 바운스가 생겼다.
+        const outv36 = { t: [0, -1], b: [0, 1], l: [-1, 0], r: [1, 0] }[dpB.doorObj.side];
+        const push36 = inside36 ? 50 : -50;
         c.exitT36 = 0, c.doorT36 = 0, c.exitCd36 = tl, c.path = null, c.pathTx = void 0, c.pathTy = void 0;
         dust(c.x, c.y), V28n.rescue++;
-        c.rescue = { x: tgt.x, y: tgt.y, T: 1.4 }
+        c.rescue = { x: tgt.x + outv36[0] * push36, y: tgt.y + outv36[1] * push36, T: 1.4 }
       } else { c.exitT36 = 0, c.doorT36 = 0 }
     }
   }
@@ -7966,7 +7970,13 @@ body.touch #slots{bottom:198px}
     if ("civ" === t.kind) {
       const e = "flee" === t.state ? 6 : "skater" === t.behavior || "jogger" === t.behavior || "cyclist" === t.behavior ? 4.6 : 3.6;
       t.ang += l(c * i(s ? 4 : 7, n), -e * n, e * n), o *= l(1 - (Math.abs(c) - .3) / .9, .05, 1)
-    } else t.ang += l(c * i(s ? 4 : 7, n), -6 * n, 6 * n);
+    } else {
+      // [v36b] 교전·체포 경찰은 시선을 명시적으로 재조준(플레이어 방향 i(10~12))하므로,
+      // eo의 이동 방향 조향(6rad/s)과 프레임마다 팽팽겨쳐 시선이 떨리는 것을 완화:
+      // 이동 방향 조향 권한을 2rad/s로 낮춘다. 이동 자체는 vx/vy 관성으로 유지된다.
+      const mxT36 = "cop" === t.kind && ("engage" === t.state || "arrest" === t.state) ? 2 : 6;
+      t.ang += l(c * i(s ? 4 : 7, n), -mxT36 * n, mxT36 * n)
+    }
     const h = Math.cos(t.ang) * o,
       y = Math.sin(t.ang) * o;
     t.vx += (h - t.vx) * i(8, n), t.vy += (y - t.vy) * i(8, n);
@@ -11099,7 +11109,7 @@ body.touch #slots{bottom:198px}
             }
             return !1
           // [v29] ko 지속 1→1.4초 — 마우스 흔들림으로 독트린이 뒤집히지 않게. 중계 토스트는 제거
-}()) ko = 2, So <= 0 && (So = 7, vo(.45, Ua.x, Ua.y));
+}()) ko = 2, So <= 0 && (So = 7);
         else if (Ua.aiming) {
           const t = function() {
             if (!Ua.aiming || Ua.dead) return null;
@@ -11118,7 +11128,7 @@ body.touch #slots{bottom:198px}
             }
             return e
           }();
-          t && (Ao = 2.2, So <= 0 && (So = 6, vo(.35, Ua.x, Ua.y)), (!t.threatenedAt || tl - t.threatenedAt > 4) && (t.threatenedAt = tl, Math.random() < .4 ? (t.state = "freeze", t.freezeT = e(1.2, 2.6), t.path = null, Ea(t, ["손 들었어요! 손!", "죽이진 마세요!", "히익—"][a(0, 2)], "#f2f2ee")) : (Ql(t, Ua.x, Ua.y, "flee", .15, !0), Ea(t, ["총?! 살려줘!", "광판인데?! 도망쳐!"][a(0, 1)], "#f2f2ee"))))
+          t && (Ao = 2.2, So <= 0 && (So = 6, vo(.12, Ua.x, Ua.y)), (!t.threatenedAt || tl - t.threatenedAt > 4) && (t.threatenedAt = tl, Math.random() < .4 ? (t.state = "freeze", t.freezeT = e(1.2, 2.6), t.path = null, Ea(t, ["손 들었어요! 손!", "죽이진 마세요!", "히익—"][a(0, 2)], "#f2f2ee")) : (Ql(t, Ua.x, Ua.y, "flee", .15, !0), Ea(t, ["총?! 살려줘!", "광판인데?! 도망쳐!"][a(0, 1)], "#f2f2ee"))))
         }
         const f = Xa.down || Ua.sinceShot < .9 || Ua.aiming,
           c = void 0 !== Ua.holT && Ua.holT >= 0 ? .3 : Ua.reload >= 0 ? .55 : Ua.drawT < 1 ? o(.4, f ? 1 : .52, n(Ua.drawT)) : f ? 1 : .45;
@@ -11944,7 +11954,7 @@ body.touch #slots{bottom:198px}
             C.splice(f, 1);
             continue
           }
-          woundTick(c, t), c.sitting && "direct" !== c.state && (c.sitting = !1, c.post && c.post.chair && c.post.chair.occ === c && (c.post.chair.occ = null)), c.bubbleT -= t, c.cool = Math.max(0, c.cool - t), c.chatT = Math.max(0, (c.chatT || 0) - t), c.shoveCool = Math.max(0, (c.shoveCool || 0) - t), c.reactT = Math.max(0, (c.reactT || 0) - t), c.staggerT = Math.max(0, (c.staggerT || 0) - t), c.meleeCool = Math.max(0, (c.meleeCool || 0) - t), c.stuckPathT = Math.max(0, (c.stuckPathT || 0) - t), c.strafeFlipCd = Math.max(0, (c.strafeFlipCd || 0) - t), c.jitCd = Math.max(0, (c.jitCd || 0) - t),
+          woundTick(c, t), c.sitting && "direct" !== c.state && (c.sitting = !1, c.post && c.post.chair && c.post.chair.occ === c && (c.post.chair.occ = null)), c.bubbleT -= t, c.cool = Math.max(0, c.cool - t), c.chatT = Math.max(0, (c.chatT || 0) - t), c.shoveCool = Math.max(0, (c.shoveCool || 0) - t), c.reactT = Math.max(0, (c.reactT || 0) - t), c.staggerT = Math.max(0, (c.staggerT || 0) - t), c.meleeCool = Math.max(0, (c.meleeCool || 0) - t), c.stuckPathT = Math.max(0, (c.stuckPathT || 0) - t), c.strafeFlipCd = Math.max(0, (c.strafeFlipCd || 0) - t), c.jitCd = Math.max(0, (c.jitCd || 0) - t), "engage" === c.state || (c.slot36 = void 0),
           // [v22] 경찰 체력 — 전력 추격(engage/respond/hunt/arrest)이 이어지면 지쳐 느려진다(최저 68%), 평시엔 회복
           void 0 === c.baseSpd && (c.baseSpd = c.speed),
           c.stam = l((c.stam || 1) + ("engage" === c.state || "arrest" === c.state ? -.05 : "respond" === c.state || "hunt" === c.state ? -.012 : .03) * t, .68, 1),
@@ -12037,7 +12047,12 @@ body.touch #slots{bottom:198px}
               if (x) {
                 if (Bo()) c.state = "engage";
                 else if (Eo() >= 2) c.state = "engage", c.burstCool = Math.min(c.burstCool, .15), tl - Po > 3.4 && (Po = tl);
-                else if (go.level > 0 || go.tipT > 0) tl - bo > 4 && (bo = tl), c.state = "arrest";
+                else if (go.level > 0 || go.tipT > 0)
+                  // [v36b] 체포는 별 1개 이상일 때만 — 수배가 낮은 무장 가만히 있음(사용자
+                  // 보고: 갑자기 체포)은 경계(engage holdFire)로 만족한다. 주의: tipT는
+                  // '신고 접수 → 출동 중' 신호일 뿐이고 위협 신고(.12/6초)로도 켜지므로
+                  // 체포 권한 판정에 쓰면 안 된다(바로 직전 실패 원인).
+                  go.level < 1 ? (c.state = "engage", c.burstCool = Math.min(c.burstCool, .15), tl - Po > 3.4 && (Po = tl)) : (tl - bo > 4 && (bo = tl), c.state = "arrest");
                 else {
                   c.state = "patrol";
                   const t = We();
@@ -12077,7 +12092,10 @@ body.touch #slots{bottom:198px}
                 // 진행 방향 앞점까지 함께 본다(용의자 건물 전파와 동일 기준).
                 pbn = !Ua.dead && (buildingAt(Ua.x, Ua.y) || buildingAt(Ua.x + .9 * Ua.vx, Ua.y + .9 * Ua.vy)),
                 mustClear = pbn && pbn.enter && pbn !== buildingAt(c.x, c.y) && (go.level >= 4 || Eo() >= 2 || atro);
-              if ((Eo() < 2 || Io > 0) && !Bo() && !atro) {
+              // [v36b] 무장 중엔 체포로 복귀 금지 — engage 경계 상태가 체포로 넘어가 다시
+              // engage로 튀는 바운스와, 무장자에게 곤봉/수갑 접근을 하는 문제를 함께 막는다.
+              // 수배 레벨 기준(To는 깜빡거림, tipT는 위협 신고로도 켜짐): 별 1개 미만 = 경계 유지.
+              if ((Eo() < 2 || Io > 0) && !Bo() && !atro && go.level >= 1) {
                 tl - bo > 4 && (bo = tl), c.state = "arrest", c.standoffT = 0;
                 break
               }
@@ -12124,7 +12142,10 @@ body.touch #slots{bottom:198px}
               const hos32 = Ua.drag && Ua.drag.p && !Ua.drag.p.dead && "cop" !== Ua.drag.p.kind;
               // [v36] 조준 중 경고 단축 — 플레이어가 경찰 방향으로 총구를 유지하는 동안(ko 활성)
               // 경고 카운트다운을 3초→0.8초로 압축한다. 비조준 무장은 기존대로 3초.
-              c.holdFire = !(Bo() || atro || o && c.reactT <= 0 || Ua.sinceShot < 6 && x || c.warnT > 3 || ko > 0 && x && h < 560 && c.warnT > .8) || hos32 && x && !o;
+              // [v36b] 경고 사격 카운트다운 — 별 1개 이상 대치에서만 3초. 낮은 수배의 무장
+              // 가만히 있음(사용자 보고 시나리오)에선 발사하지 않고 경계만 유지한다.
+              // 조준 인정(o)도 별 1개 이상 또는 ko(실제 겨눔)일 때만 발사를 연다.
+              c.holdFire = !(Bo() || atro || o && c.reactT <= 0 && (go.level >= 1 || ko > 0) || Ua.sinceShot < 6 && x || c.warnT > (go.level >= 1 ? 3 : 99) || ko > 0 && x && h < 560 && c.warnT > .8) || hos32 && x && !o;
               // [v31] 대치 타이머 — cross30(대상 실내)이면 경고 자세 자체를 진입 카운트다운으로:
               // 실내 3.5초·실외 5초면 진입 명령(Io). 기존 8초 한계는 '문 앞 원돌기'의 시간 예산이었다.
               (c.holdFire && Eo() >= 2 || cross30 && c.holdFire) && h < 520 ? (c.standoffT = (c.standoffT || 0) + t, c.standoffT > (mustClear ? 3 : cross30 ? 3.5 : 5) && Io <= 0 && (Io = 12, c.standoffT = 0, c.cuffT = 0, tl - bo > 3.5 && (bo = tl, Ea(c, "겨눔을 풀어라! 다가간다!", "#f2f2ee", 620)))) : c.standoffT = Math.max(0, (c.standoffT || 0) - 2 * t), c.holdFire !== c.lastHold && (c.holdFire || (c.burstCool = Math.min(c.burstCool, .22), c.burst = "smg" === c.gun ? 5 : 2), c.lastHold = c.holdFire), c.holdFire && tl - Po > 3.4 && (Po = tl, hos32 ? Ea(c, ["인질극이냐! 진정해라!", "총 내리고 인질을 놓아라!", "발포하지 마라! 인질이 있다!"][a(0, 2)], "#f2f2ee", 620) : Ea(c, ["총을 내려놓아라!", "손을 들어!", "겨누지 마라!"][a(0, 2)], "#f2f2ee", 620)), c.strafeT -= t;
@@ -12135,8 +12156,24 @@ body.touch #slots{bottom:198px}
               c.strafeT <= 0 && (c.strafeT = o ? e(.45, 1) : e(.9, 2), c.strafeDir = Math.random() < .5 ? 1 : -1);
               // [v17] 산개 접근 — 동시 교전 경찰이 같은 지점으로 몰려 서로의 사선을 막고
               // 좁은 공간에 뭉치는 문제를 슬롯 오프셋으로 해소한다.
+              // [v36b] 슬롯 고정 — peers는 매 프레임 거리 필터로 재구성되므로 indexOf 슬롯이
+              // 순간마다 바뀌고 접근 방향·시선이 함께 떨린다(사용자 보고: 경찰 시선 버벅).
+              // 경찰별 슬롯 번호를 배정해 유지하고, engage 이탈 시 해제한다.
+              // [v36b] 슬롯 고정 — peers는 매 프레임 거리 필터로 재구성되므로 indexOf 슬롯이
+              // 순간마다 바뀌고 접근 방향·시선이 함께 떨린다(사용자 보고: 경찰 시선 버벅).
+              // 경찰별 슬롯 번호를 배정해 유지한다(engage 이탈 시 공통 틱에서 해제).
+              {
+                const peers0 = C.filter(t => !t.dead && "engage" === t.state && s(t.x, t.y, Ua.x, Ua.y) < 25e4);
+                if (void 0 === c.slot36 || c.slot36 < 0 || peers0[c.slot36] !== c) {
+                  const taken36 = new Set(C.map(x2 => x2.slot36).filter(s36 => void 0 !== s36 && s36 >= 0));
+                  let s36 = peers0.indexOf(c);
+                  taken36.has(s36) && (s36 = 0);
+                  while (taken36.has(s36)) s36++;
+                  c.slot36 = s36
+                }
+              }
               const peers = C.filter(t => !t.dead && "engage" === t.state && s(t.x, t.y, Ua.x, Ua.y) < 25e4),
-                slot = Math.max(0, peers.indexOf(c)),
+                slot = Math.max(0, Math.min(c.slot36, peers.length - 1)),
                 slotA = y + .95 * (slot - (peers.length - 1) / 2),
                 canBack = gaW(c.x, c.y, c.x - 52 * Math.cos(y), c.y - 52 * Math.sin(y));
               // strafe 진행 방향에 벽이 있으면 즉시 반대편으로 전환 — 벽을 향해 밀어붙이는 것을 차단
@@ -12156,9 +12193,10 @@ body.touch #slots{bottom:198px}
                 else if (canBack) ao(c, c.x + 56 * Math.cos(y + Math.PI), c.y + 56 * Math.sin(y + Math.PI), .5 * c.speed, t);
                 c.ang += r(c.ang, y) * i(10, t)
               } else if (o && c.reactT > 0 && h < 340) {
-                // 조준 반응: 총을 겨눈 채 1회 측면 회피 — 회피 공간이 없으면 후퇴
+                // 조준 반응: 총을 겨눈 채 1회 측면 회피 — 회피 공간이 없으면 [v36b] 벽이
+                // 아닌 쪽으로, 그마저 없으면 제자리(무장 경계 유지). 뒤로 박는 것 폐지.
                 const sd = y + Math.PI / 2 * c.strafeDir;
-                gaW(c.x, c.y, c.x + 44 * Math.cos(sd), c.y + 44 * Math.sin(sd)) ? (c.vx += (185 * Math.cos(sd) - c.vx) * i(9, t), c.vy += (185 * Math.sin(sd) - c.vy) * i(9, t), c.x += c.vx * t, c.y += c.vy * t, ha(c, 9, 0)) : ao(c, c.x + 56 * Math.cos(y + Math.PI), c.y + 56 * Math.sin(y + Math.PI), .5 * c.speed, t);
+                gaW(c.x, c.y, c.x + 44 * Math.cos(sd), c.y + 44 * Math.sin(sd)) ? (c.vx += (185 * Math.cos(sd) - c.vx) * i(9, t), c.vy += (185 * Math.sin(sd) - c.vy) * i(9, t), c.x += c.vx * t, c.y += c.vy * t, ha(c, 9, 0)) : canBack ? ao(c, c.x + 56 * Math.cos(y + Math.PI), c.y + 56 * Math.sin(y + Math.PI), .5 * c.speed, t) : (c.vx *= Math.exp(-8 * t), c.vy *= Math.exp(-8 * t));
                 c.ang += r(c.ang, y) * i(12, t)
               } else if (cross30 && (!c.holdFire || Io > 0 || mustClear || atro || Bo())) {
                 // [v31] 공간 압축(진입 독트린) — 대상이 다른 공간(실내↔실외)에 있으면 거리
@@ -12181,8 +12219,12 @@ body.touch #slots{bottom:198px}
                   c.vx += (70 * Math.cos(e) - c.vx) * i(6, t), c.vy += (70 * Math.sin(e) - c.vy) * i(6, t), c.x += c.vx * t, c.y += c.vy * t, ha(c, 9, 0)
                 }
                 c.ang += r(c.ang, y) * i(10, t)
-              } else if (c.holdFire && o && h < 170) ao(c, c.x + 56 * Math.cos(y + Math.PI), c.y + 56 * Math.sin(y + Math.PI), .45 * c.speed, t), c.ang += r(c.ang, y) * i(10, t);
-              else if (c.holdFire && h > 130) {
+              } else if (c.holdFire && o && h < 170) {
+                // [v36b] 이격 방향이 벽이면 후퇴 대신 측면 이동 — '입구 정반대 벽에 등을
+                // 대고 나를 바라보며 비끼기'(사용자 보고)의 직접 원인이던 무게중 백스텝 제거
+                const sdH170 = y + Math.PI / 2 * c.strafeDir;
+                canBack ? ao(c, c.x + 56 * Math.cos(y + Math.PI), c.y + 56 * Math.sin(y + Math.PI), .45 * c.speed, t) : (c.vx += (160 * Math.cos(sdH170) - c.vx) * i(6, t), c.vy += (160 * Math.sin(sdH170) - c.vy) * i(6, t), c.x += c.vx * t, c.y += c.vy * t, ha(c, 9, 0)), c.ang += r(c.ang, y) * i(10, t)
+              } else if (c.holdFire && h > 130) {
                 const tx = Ua.x + Math.cos(slotA) * Math.min(50, .3 * h),
                   ty = Ua.y + Math.sin(slotA) * Math.min(50, .3 * h);
                 h < 240 && gaW(c.x, c.y, tx, ty) ? ao(c, tx, ty, .55 * c.speed, t) : loTo(c, tx, ty, .55 * c.speed, t), c.ang += r(c.ang, y) * i(10, t)
@@ -12195,7 +12237,9 @@ body.touch #slots{bottom:198px}
                 // [v23] mvA — 직선이 몸 너비로 뚫릴 때만 직진, 아니면 A* 우회.
                 // 기존 ga()는 선 하나만 봐서 코너를 스치는 직진을 골라 벽에 비끼게 만들었다
                 mvA(c, tx, ty, ap * c.speed, t), c.ang += r(c.ang, y) * i(10, t)
-              } else if (h < f - 70 && To() && !c.holdFire) ao(c, c.x + 46 * Math.cos(y + Math.PI), c.y + 46 * Math.sin(y + Math.PI), .55 * c.speed, t), c.ang += r(c.ang, y) * i(6, t);
+              } else if (h < f - 70 && To() && !c.holdFire)
+                // [v36b] 선호 거리 초과 이탈도 벽 판정 — 막혔으면 제자리 경계
+                canBack ? ao(c, c.x + 46 * Math.cos(y + Math.PI), c.y + 46 * Math.sin(y + Math.PI), .55 * c.speed, t) : (c.vx *= Math.exp(-6 * t), c.vy *= Math.exp(-6 * t)), c.ang += r(c.ang, y) * i(6, t);
               else {
                 // 선호 거리 유지: 산개 strafe
                 const e = y + Math.PI / 2 * c.strafeDir,
@@ -12264,7 +12308,11 @@ body.touch #slots{bottom:198px}
                 break
               }
               // [v29] 겨눔(ko) 중엔 체포가 아니라 교전 — 곤봉 접근 붕괴 차단
-              if (Bo() || ko > 0 || Eo() >= 2 && Io <= 0) {
+              // [v29] 겨눔(ko) 중엔 체포가 아니라 교전 — 곤봉 접근 붕괴 차단
+              // [v36b] 무장 중(level<1)에도 경계 우선 — 수갑 대신 holdFire 대치
+              // [v29] 겨눔(ko) 중엔 체포가 아니라 교전 — 곤봉 접근 붕괴 차단
+              // [v36b] 수배 1개 미만(정보 없음)이면 경계 우선 — 수갑 대신 holdFire 대치
+              if (Bo() || ko > 0 || Eo() >= 2 && Io <= 0 || go.level < 1 && go.tipT <= 0) {
                 tl - mo > 4 && (mo = tl), c.state = "engage", c.cuffT = 0;
                 break
               }
@@ -12322,7 +12370,12 @@ body.touch #slots{bottom:198px}
               if (x) {
                 if (Bo()) c.state = "engage";
                 else if (Eo() >= 2) c.state = "engage", c.burstCool = Math.min(c.burstCool, .15), tl - Po > 3.4 && (Po = tl);
-                else if (go.level > 0 || go.tipT > 0) tl - bo > 4 && (bo = tl), c.state = "arrest";
+                else if (go.level > 0 || go.tipT > 0)
+                  // [v36b] 체포는 별 1개 이상일 때만 — 수배가 낮은 무장 가만히 있음(사용자
+                  // 보고: 갑자기 체포)은 경계(engage holdFire)로 만족한다. 주의: tipT는
+                  // '신고 접수 → 출동 중' 신호일 뿐이고 위협 신고(.12/6초)로도 켜지므로
+                  // 체포 권한 판정에 쓰면 안 된다(바로 직전 실패 원인).
+                  go.level < 1 ? (c.state = "engage", c.burstCool = Math.min(c.burstCool, .15), tl - Po > 3.4 && (Po = tl)) : (tl - bo > 4 && (bo = tl), c.state = "arrest");
                 else {
                   c.state = "patrol";
                   const t = We();

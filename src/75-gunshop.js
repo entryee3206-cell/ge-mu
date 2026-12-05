@@ -957,7 +957,13 @@
     if ("civ" === t.kind) {
       const e = "flee" === t.state ? 6 : "skater" === t.behavior || "jogger" === t.behavior || "cyclist" === t.behavior ? 4.6 : 3.6;
       t.ang += l(c * i(s ? 4 : 7, n), -e * n, e * n), o *= l(1 - (Math.abs(c) - .3) / .9, .05, 1)
-    } else t.ang += l(c * i(s ? 4 : 7, n), -6 * n, 6 * n);
+    } else {
+      // [v36b] 교전·체포 경찰은 시선을 명시적으로 재조준(플레이어 방향 i(10~12))하므로,
+      // eo의 이동 방향 조향(6rad/s)과 프레임마다 팽팽겨쳐 시선이 떨리는 것을 완화:
+      // 이동 방향 조향 권한을 2rad/s로 낮춘다. 이동 자체는 vx/vy 관성으로 유지된다.
+      const mxT36 = "cop" === t.kind && ("engage" === t.state || "arrest" === t.state) ? 2 : 6;
+      t.ang += l(c * i(s ? 4 : 7, n), -mxT36 * n, mxT36 * n)
+    }
     const h = Math.cos(t.ang) * o,
       y = Math.sin(t.ang) * o;
     t.vx += (h - t.vx) * i(8, n), t.vy += (y - t.vy) * i(8, n);

@@ -618,9 +618,13 @@
     if ((c.exitT36 > 2.2 || c.doorT36 > 6) && (!c.exitCd36 || tl - c.exitCd36 > 5)) {
       if (dp36 && Math.hypot(c.x - dp36.o.x, c.y - dp36.o.y) < 520 && !Ua.dead) {
         const tgt = inside36 ? dp36.o : dp36.i;
+        // [v36b v2] 구출 목표를 문 접근점보다 50px 더 바깥/안쪽으로 — 접근점 자체는 문턱 위라
+        // 직후 재탐색한 path[0]이 다시 경계 안쪽이 되어 인/아웃 바운스가 생겼다.
+        const outv36 = { t: [0, -1], b: [0, 1], l: [-1, 0], r: [1, 0] }[dpB.doorObj.side];
+        const push36 = inside36 ? 50 : -50;
         c.exitT36 = 0, c.doorT36 = 0, c.exitCd36 = tl, c.path = null, c.pathTx = void 0, c.pathTy = void 0;
         dust(c.x, c.y), V28n.rescue++;
-        c.rescue = { x: tgt.x, y: tgt.y, T: 1.4 }
+        c.rescue = { x: tgt.x + outv36[0] * push36, y: tgt.y + outv36[1] * push36, T: 1.4 }
       } else { c.exitT36 = 0, c.doorT36 = 0 }
     }
   }
