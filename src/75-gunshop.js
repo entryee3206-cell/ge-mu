@@ -1168,13 +1168,9 @@
               const e = t % te;
               return [e * Qt + 10, (t - e) / te * Qt + 10]
             }),
-            m = [b[0]];
-          let v = 0;
-          for (; v < b.length - 1;) {
-            let t = b.length - 1;
-            for (; t > v + 1 && !xe(b[v], b[t]);) t--;
-            m.push(b[t]), v = t
-          }
+            // [v37] 다듬기 교체(86-nav-smooth.js) — 끝점 직탐은 기존과 동일 결과, 실패 시
+            // 배수 확장 + 이분 탐색. 기존 O(n²) 되돌아오기 루프는 긴 경로에서 30ms+/탐색.
+            m = smoothPath37(b);
           return m
         }(t.x, t.y, e, a, ic);
         // [v36] 경로 확보 성공 시 대기 탈출 실패 카운터 리셋
