@@ -232,7 +232,7 @@
           Ua.slot = 0, Ua.nextSlot = -1, Ua.holT = -1, Ua.drawT = 1, Ua.fslot = -1, Ua.graceT = 6;
           shopRobPend = null, shopRobCd = 0, Ua.prevStore = null, FD.length = 0;
           for (const t of A) "police" === t.kind && t.mission && (t.mission = null, t.sirenOn = !1);
-          Ua.veh && (Ua.veh.driver = null, Ua.veh = null, L.engineStop()), Ua.sitting = null, Ua.robT = -1, xl.classList.remove("on"), L.alarmStop(), Ua.x = Ct.x + Ct.w / 2 + e(-16, 16), Ua.y = Ct.y + Ct.h + 36, Ua.vx = Ua.vy = 0, Ua.reload = -1, Ua.punchT = Ua.swingT = -1, Ua.drawT = 1, Ua.holT = -1, Ua.guard = !1, Ua.taserT = 0, Ua.aiming = !1, ko = 0, wo = 0, po = 0, Io = 0, Ku = -9, ul.classList.remove("on"), Za.x = Ua.x, Za.y = Ua.y, kl(), Rl()
+          Ua.veh && (Ua.veh.driver = null, Ua.veh = null, L.engineStop()), Ua.sitting = null, Ua.robT = -1, xl.classList.remove("on"), L.alarmStop(), Ua.x = Ct.x + Ct.w / 2 + e(-16, 16), Ua.y = Ct.y + Ct.h + 36, Ua.vx = Ua.vy = 0, Ua.reload = -1, Ua.punchT = Ua.swingT = -1, Ua.drawT = 1, Ua.holT = -1, Ua.guard = !1, Ua.taserT = 0, Ua.aiming = !1, ko = 0, wo = 0, po = 0, Io = 0, Ku = -9, ul.classList.remove("on"), window.deathGate38 = 0, Za.x = Ua.x, Za.y = Ua.y, kl(), Rl()
         }());
         if (Ua.bookT > 0) return Ua.bookT -= t, Al(null), void(Ua.bookT <= 0 && function() {
           Ua.bookT = 0, ml.classList.remove("on");

@@ -111,6 +111,9 @@
   // [v38] 폭발 전면 플래시 강도(0~1) — 가까운 폭발이 화면을 백색으로 번쩍이게 한다.
   // 감쇠는 게임 타임스케일을 따르므로 일시정지·슬로우에도 일관된다. 플레이어는 explodeGrenade()에서 부여.
   window.scrFlash38 = 0;
+  // [v38] 사망 오버레이 지연 표시의 취소 토큰 — 부활·체포가 0.45초 안에 끝나면
+  // 예약된 콜백이 화면을 다시 띄우지 않도록 막는다(무한 표시 방지).
+  window.deathGate38 = 0;
   requestAnimationFrame(function e(a) {
     requestAnimationFrame(e);
     try {
@@ -621,7 +624,15 @@
         function() {
           const e = 200 / j,
             a = 158 / G;
-          Rn.setTransform(1, 0, 0, 1, 0, 0), Rn.drawImage(Cn, 0, 0), Rn.fillStyle = "#7a7a82";
+          Rn.setTransform(1, 0, 0, 1, 0, 0), Rn.drawImage(Cn, 0, 0);
+          // [v38] 미니맵 정보량 보강 — 기존엔 차량·CCTV·경찰·플레이어만 그려
+          // '살아있는 도시'인데 위치 파악이 불가능했다. 시민(회색)·동물(황록)을 추가하고,
+          // 신고 접수 중 좌표(go.ax/ay)·은신처 주변을 알리는 링을 띄운다.
+          Rn.fillStyle = "#9a978c";
+          for (const t of R) t.dead || Rn.fillRect(t.x * e - .9, t.y * a - .9, 1.8, 1.8);
+          Rn.fillStyle = "#7d8f4a";
+          for (const t of AN) Rn.fillRect(t.x * e - .8, t.y * a - .8, 1.6, 1.6);
+          Rn.fillStyle = "#7a7a82";
           for (const t of A) Rn.fillRect(t.x * e - 1, t.y * a - 1, 2.4, 2.4);
           Rn.fillStyle = "#3a8ac2";
           for (const cm30 of cams30) Rn.fillRect(cm30.x * e - 1.5, cm30.y * a - 1.5, 3, 3);
@@ -629,7 +640,7 @@
           for (const t of C) t.dead || Rn.fillRect(t.x * e - 1.5, t.y * a - 1.5, 3, 3);
           const l = H / _n * e,
             o = z / _n * a;
-          Rn.strokeStyle = "rgba(20,20,20,.4)", Rn.lineWidth = 1, Rn.strokeRect(Za.x * e - l / 2, Za.y * a - o / 2, l, o), Rn.fillStyle = "#141414", Rn.beginPath(), Rn.arc(Ua.x * e, Ua.y * a, 3, 0, t), Rn.fill(), Rn.strokeStyle = "#141414", Rn.lineWidth = 1.6, Rn.beginPath(), Rn.moveTo(Ua.x * e, Ua.y * a), Rn.lineTo(Ua.x * e + 6 * Math.cos(Ua.ang), Ua.y * a + 6 * Math.sin(Ua.ang)), Rn.stroke(), go.level > 0 && (Rn.strokeStyle = "rgba(194,58,48," + (.5 + .5 * Math.sin(6 * tl)) + ")", Rn.lineWidth = 2, Rn.strokeRect(1, 1, 198, 156))
+          Rn.strokeStyle = "rgba(20,20,20,.4)", Rn.lineWidth = 1, Rn.strokeRect(Za.x * e - l / 2, Za.y * a - o / 2, l, o), Rn.fillStyle = "#141414", Rn.beginPath(), Rn.arc(Ua.x * e, Ua.y * a, 3, 0, t), Rn.fill(), Rn.strokeStyle = "#141414", Rn.lineWidth = 1.6, Rn.beginPath(), Rn.moveTo(Ua.x * e, Ua.y * a), Rn.lineTo(Ua.x * e + 6 * Math.cos(Ua.ang), Ua.y * a + 6 * Math.sin(Ua.ang)), Rn.stroke(), go.pend > 0 && (Rn.strokeStyle = "rgba(210,150,40," + (.45 + .4 * Math.sin(7 * tl)) + ")", Rn.lineWidth = 1.4, Rn.beginPath(), Rn.arc(go.ax * e, go.ay * a, 4.5, 0, t), Rn.stroke()), go.level > 0 && (Rn.strokeStyle = "rgba(194,58,48," + (.5 + .5 * Math.sin(6 * tl)) + ")", Rn.lineWidth = 2, Rn.strokeRect(1, 1, 198, 156))
         }(), La()
     }()
     } catch (ef34) { globalThis.frameErr34 && globalThis.frameErr34(ef34) }

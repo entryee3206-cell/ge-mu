@@ -160,8 +160,11 @@
         }), L.hurt(0, 1), Ua.robT >= 0 && jl(), Ua.hp < 1 && (Ua.hp = 0, Ua.dead = !0, Ua.deadT = 0, Ua.guard = !1, Ua.aiming = !1,
         // [v38] 사망 오버레이를 즉시 팝하지 않는다 — 기존엔 죽은 순간 88% 불투명 검정으로
         // 튕겨 '무엇에 맞아 죽었는지'를 한 프레임도 못 봤다. 0.45초 뒤 페이드 인으로 바꿔
-        // 죽음의 원인(위치·가해자)을 볼 시간을 준다. (deadT는 그대로 2.6초 유지)
-        setTimeout(() => { Ua.dead && ul.classList.add("on") }, 450),
+        // 죽음의 원인(위치·가해자)을 볼 시간을 준다. (부활 타이머 deadT 2.6초는 그대로 유지)
+        function() {
+          const g = ++window.deathGate38;
+          setTimeout(() => { Ua.dead && window.deathGate38 === g && ul.classList.add("on") }, 450)
+        }(),
         L.scream(0, 1))
       }
   }

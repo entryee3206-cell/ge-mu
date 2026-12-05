@@ -916,7 +916,14 @@
       } for (const t of A) "police" === t.kind && t.mission && (t.mission = null, t.sirenOn = !1);
     Ua.robT >= 0 && jl(), shopRobPend = null, shopRobCd = 0, Ua.prevStore = null, FD.length = 0, Ja = Math.min(1, Ja + .4), Ua.bookT = 2.6, Ua.aiming = !1, Ua.guard = !1, Ua.dead = !1,
     // [v15] 석방 직후 무장 상태로 경찰에게 발견되어 재체포되는 버그 방지: 주먹으로 전환 + 유예 시간
-    Ua.slot = 0, Ua.nextSlot = -1, Ua.holT = -1, Ua.drawT = 1, Ua.fslot = -1, Ua.graceT = 6, Rl(), ml.classList.add("on"), Ml("체포됐다! 벌금 ₩" + c(t)), L.alarmStop()
+    Ua.slot = 0, Ua.nextSlot = -1, Ua.holT = -1, Ua.drawT = 1, Ua.fslot = -1, Ua.graceT = 6, Rl(), ml.classList.add("on"),
+    // [v38] 체포 박스에 실제 벌금 노출 — 기존 문구("벌금을 물고 곧 석방됩니다")에 비해
+    // 실제 부과액은 '최소 ₩10,000 또는 소지금 30%'의 max라 최대 30%까지 차이가 났다.
+    (function() {
+      const p = ml.querySelector("p");
+      p && (p.textContent = "경찰서 연행 중... — 벌금 ₩" + c(t) + " 차감 · 곧 석방됩니다")
+    }()),
+    Ml("체포됐다! 벌금 ₩" + c(t)), L.alarmStop()
   }
 
   // [v15] 경찰서 근무 경찰 재배치 — 부활/석방 뒤에도 경찰서가 빈집이 되지 않게 한다
