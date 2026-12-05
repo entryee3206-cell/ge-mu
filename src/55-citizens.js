@@ -764,9 +764,27 @@
     ml = document.getElementById("jail"),
     cartEl = document.getElementById("cartChip");
   let vl = 0;
+  // [v38] 토스트 큐 — 기존엔 슬롯 1개 + 1.4초 고정이라 연속 발생한 메시지가
+  // 즉시 지워졌다(예: "돈이 부족하다"가 같은 프레임의 다른 토스트에 덮임).
+  // 이제 FIFO 큐로 쌓아 순서대로 표시하고, 긴 메시지는 읽을 시간을 더 준다.
+  const Mq = [];
+  let MqRun = !1;
 
   function Ml(t) {
-    dl.textContent = t, dl.classList.add("on"), clearTimeout(vl), vl = setTimeout(() => dl.classList.remove("on"), 1400)
+    void 0 !== t && null !== t && (Mq.push(String(t)), Mq.length > 4 && Mq.shift(), MqPump())
+  }
+
+  function MqPump() {
+    if (MqRun) return;
+    const t = Mq.shift();
+    if (void 0 === t) return;
+    MqRun = !0, dl.textContent = t, dl.classList.add("on");
+    const d = 1400 + Math.min(1400, 45 * t.length);
+    vl = setTimeout(() => {
+      dl.classList.remove("on"), vl = setTimeout(() => {
+        MqRun = !1, MqPump()
+      }, 240)
+    }, d)
   }
 
   // [v30] 체력·스태미나 바 개편 — 즉시 반응하는 메인 게이지 + 늦게 따라오는 잔상(고스트) 게이지,
@@ -849,8 +867,13 @@
   }
   let Cl = "";
 
-  function Al(t) {
-    t ? t !== Cl && (Cl = t, yl.innerHTML = "<b>E</b>" + t, yl.classList.add("on")) : "" !== Cl && (yl.classList.remove("on"), Cl = "")
+  // [v38] 프롬프트 키 배지 선택 가능하게 — 기존엔 모든 프롬프트에 무조건 "<b>E</b>"가 붙어
+  // "E 경찰에게 붙잡혔다! [이동키 연타] 저항" 처럼 틀린 키 안내가 나왔다.
+  // Al(text) = E 배지(기본), Al(text, null) = 배지 없음, Al(text, "F") = 지정 키.
+  function Al(t, k) {
+    const b = void 0 === k ? "E" : k;
+    const h = t ? (b ? "<b>" + b + "</b>" : "") + t : "";
+    h !== Cl && (Cl = h, h ? (yl.innerHTML = h, yl.classList.add("on")) : yl.classList.remove("on"))
   }
 
   // [v19] 병원복 입은 환자 스폰

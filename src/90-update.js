@@ -500,7 +500,7 @@
               } else "sewerExit" === t.type && (Ua.x = t.e.mx, Ua.y = t.e.my, Ua.vx = Ua.vy = 0, Za.x = Ua.x, Za.y = Ua.y, L.door(), Ml("지상으로 올라왔다"))
             } else hn();
           var a
-        }(E)), C.reduce((t, e) => t + (e.grabbing && !e.dead ? 1 : 0), 0) > 0 && !Ua.dead && Al("경찰에게 붙잡혔다! [이동키 연타] 저항 — 멈추면 구속된다"), Ua.talkWith && Al(`대화 중 — ${Ua.talkWith.nm} (이동하면 끊긴다)`), Ja = Math.max(0, Ja - 2.2 * t), Za.kx *= Math.exp(-12 * t), Za.ky *= Math.exp(-12 * t), v30Tick(t), Tl()
+        }(E)), C.reduce((t, e) => t + (e.grabbing && !e.dead ? 1 : 0), 0) > 0 && !Ua.dead && Al("경찰에게 붙잡혔다! [이동키 연타] 저항 — 멈추면 구속된다", null), Ua.talkWith && Al(`대화 중 — ${Ua.talkWith.nm} (이동하면 끊긴다)`, null), Ja = Math.max(0, Ja - 2.2 * t), Za.kx *= Math.exp(-12 * t), Za.ky *= Math.exp(-12 * t), v30Tick(t), Tl()
       }(f),
       function(o) {
         for (let n = R.length - 1; n >= 0; n--) {

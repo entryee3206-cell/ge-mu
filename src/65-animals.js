@@ -412,10 +412,19 @@
     for (const el2 of fq.querySelectorAll(".icell")) el2.addEventListener("click", () => { Ua.fslot = +el2.dataset.f, buildInvFull30(), Rl() })
   }
   function openInv30() {
-    invOn30 = !0, document.getElementById("invFull").classList.add("on"), buildInvFull30(), L.door()
+    // [v38] 인벤토리 열 때 al(일시정지 게이트)을 켠다 — 기존엔 클래스만 추가해
+    // 1) 패널 뒤에서 게임이 계속 돌아 경찰에게 맞을 수 있었고,
+    // 2) window pointerdown 가드가 al을 보지 않아 인벤토리 칸을 클릭하면 그 자리에서
+    //    총이 발사됐다(가게·키패드는 al을 켜는데 인벤토리만 예외였다).
+    invOn30 = !0, al = !0, document.getElementById("invFull").classList.add("on"), buildInvFull30(), L.door(),
+    // [v38] 패널이 뜨는 동안 걸어가지 않도록 held 키·마우스를 비운다(닫을 때 다시 누르면 재개)
+    function() {
+      for (const k in Ya) Ya[k] = !1;
+      Xa.down = !1, Xa.rdown = !1, Xa.dryHeld = !1
+    }()
   }
   function closeInv30() {
-    invOn30 = !1, document.getElementById("invFull").classList.remove("on")
+    invOn30 = !1, al = !1, document.getElementById("invFull").classList.remove("on")
   }
   function toggleInv30() {
     invOn30 ? closeInv30() : openInv30()

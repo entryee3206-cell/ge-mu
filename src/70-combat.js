@@ -153,7 +153,15 @@
   }
   window.addEventListener("keydown", t => {
     if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(t.code) && t.preventDefault(), el) {
-      if (L.init(), al) return xn ? void("Escape" === t.code || "KeyE" === t.code ? xn && (xn = !1, al = !1, pn.classList.remove("on")) : /^Digit[0-9]$/.test(t.code) ? mn(t.code.slice(5)) : /^Numpad[0-9]$/.test(t.code) ? mn(t.code.slice(6)) : "KeyC" === t.code || "Backspace" === t.code ? mn("C") : "Enter" !== t.code && "NumpadEnter" !== t.code && "Space" !== t.code || mn("OK")) : void("KeyE" !== t.code && "Escape" !== t.code || (trunkOn30 && "KeyE" === t.code ? (trunkOn30.trunkOpen = !1, trunkOn30 = null) : 0, dn()));
+      L.init();
+      // [v38] 인벤토리 우선 처리 — al(일시정지 게이트) 체크보다 먼저 잡아야 T/ESC가 먹는다.
+      // 기존 순서에선 인벤토리가 열려 있어도 al이 먼저 잡혀 T/ESC가 무시됐고,
+      // ESC는 dn()이 al만 끄고 패널을 남겨 '게임은 재개·UI는 그대로'가 됐다.
+      if (invOn30) {
+        if (("KeyT" === t.code || "Escape" === t.code) && !t.repeat) closeInv30();
+        return
+      }
+      if (al) return xn ? void("Escape" === t.code || "KeyE" === t.code ? xn && (xn = !1, al = !1, pn.classList.remove("on")) : /^Digit[0-9]$/.test(t.code) ? mn(t.code.slice(5)) : /^Numpad[0-9]$/.test(t.code) ? mn(t.code.slice(6)) : "KeyC" === t.code || "Backspace" === t.code ? mn("C") : "Enter" !== t.code && "NumpadEnter" !== t.code && "Space" !== t.code || mn("OK")) : void("KeyE" !== t.code && "Escape" !== t.code || (trunkOn30 && "KeyE" === t.code ? (trunkOn30.trunkOpen = !1, trunkOn30 = null) : 0, dn()));
       // [v30] T — 전체 인벤토리, ESC로도 닫기
       if ("KeyT" === t.code && !t.repeat) return toggleInv30();
       if ("Escape" === t.code && invOn30) return closeInv30();

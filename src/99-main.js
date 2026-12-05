@@ -375,7 +375,11 @@
           for (const t of C) !t.dead && i(t) && ca(t);
           !Ua.dead && i(Ua) && ca(Ua);
           for (const t of R) !t.dead && i(t) && (t.chatT || 0) > 0 && Nn(t);
-          for (const t of C) !t.dead && i(t) && (t.chatT || 0) > 0 && Nn(t), v30Render()
+          for (const t of C) !t.dead && i(t) && (t.chatT || 0) > 0 && Nn(t);
+          // [v38] v30Render()를 경찰 for-of 본문에서 분리 — 콤마 연산자로 인해 경찰 N마리만큼
+          // 중복 드로우되던 것(CCTV 기둥·버스 문 N겹). 게다가 C가 비면 아예 호출되지 않아
+          // 버스 문·CCTV가 사라지던 잘못된 결합을 제거한다.
+          v30Render()
         }(W, I, L, D),
         function(e, a, l, o) {
           const n = kn() > .15;
