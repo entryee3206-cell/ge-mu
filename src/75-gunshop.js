@@ -226,7 +226,7 @@
     let bl30 = null;
     if (Ua.veh) return {
       type: "exit",
-      label: "하차"
+      label: "하차" + ("bike" === Ua.veh.kind ? "" : " · 연료 " + Math.round(Ua.veh.fuel ?? 100) + "%")
     };
     if (Ua.sitting) return {
       type: "stand",
@@ -396,8 +396,13 @@
         type: "pay",
         label: "직원에게 계산하기 (₩" + c(unpaidTotal()) + ")"
       });
+      // [v43] 종합마트 점원 — 계산대까지 가지 않아도 E로 생활용품 상점을 연다.
+      else if ("clerk45" === t.role) a(t.x, t.y, 70, {
+        type: "shopMart45",
+        label: "점원에게 생활용품 보기"
+      });
       // [v30] 직원에게 E — 협박(강도). 플레이어가 상점·은행 안에 있을 때만(경찰서·병원 제외).
-      else if (t.home && !t.home.cop && !t.home.doctor && !t.home.nurse && shopRobCd <= 0 && (bl30 = buildingAt(Ua.x, Ua.y)) && bl30.enter && "police" !== bl30.type && "hospital" !== bl30.type) a(t.x, t.y, 66, {
+      else if (t.home && !t.home.cop && !t.home.doctor && !t.home.nurse && "trainer45" !== t.role && "clerk45" !== t.role && shopRobCd <= 0 && (bl30 = buildingAt(Ua.x, Ua.y)) && bl30.enter && "police" !== bl30.type && "hospital" !== bl30.type) a(t.x, t.y, 66, {
         type: "rob",
         label: "협박 — 돈을 내놓으라고 요구"
       })
@@ -413,6 +418,10 @@
       d: t,
       label: (t.openT > 0 || t.open > .5) ? "문 닫기" : "문 열기"
     });
+    // [v42] 헬스 기구·마트 계산대·낚시·주유/방화·농구공 프롬프트
+    try { gymMartPrompts45(a) } catch (e45) {}
+    // [v43] 광장 버스커 팁 케이스
+    try { plazaPrompts46(a) } catch (e46) {}
     return t
   }
 
@@ -973,7 +982,8 @@
     const c = r(t.ang, f);
     if ("civ" === t.kind) {
       const e = "flee" === t.state ? 6 : "skater" === t.behavior || "jogger" === t.behavior || "cyclist" === t.behavior ? 4.6 : 3.6;
-      t.ang += l(c * i(s ? 4 : 7, n), -e * n, e * n), o *= l(1 - (Math.abs(c) - .3) / .9, .05, 1)
+      // [v44] 시민 반응(조향) 속도 소폭 하향 — 4/7 → 3.6/6.2 rad/s
+      t.ang += l(c * i(s ? 3.6 : 6.2, n), -e * n, e * n), o *= l(1 - (Math.abs(c) - .3) / .9, .05, 1)
     } else {
       // [v36b] 교전·체포 경찰은 시선을 명시적으로 재조준(플레이어 방향 i(10~12))하므로,
       // eo의 이동 방향 조향(6rad/s)과 프레임마다 팽팽겨쳐 시선이 떨리는 것을 완화:
@@ -988,8 +998,8 @@
       x = t.y;
     if (t.x += t.vx * n, t.y += t.vy * n, ha(t, 9, 0), mt(t.x, t.y, 6)) {
       const e = Math.atan2(t.y - gt, t.x - xt),
-        a = xt + 236 * Math.cos(e),
-        l = gt + 178 * Math.sin(e),
+        a = xt + (pt + 6) * Math.cos(e),
+        l = gt + (ut + 6) * Math.sin(e),
         o = Math.min(1, 7 * n);
       t.x += (a - t.x) * o, t.y += (l - t.y) * o
     }
@@ -1044,6 +1054,12 @@
     // 이미 어긋났으면(벽을 타고 미끄러져 시작 웨이포인트가 140px+ 떨어지고 가려질 때)
     // 그 경로는 쓸모가 없다. 기존엔 목표만 비교해 그런 경로를 영원히 재사용했고,
     // 순수 추적 조향이 이미 지나온 시작점을 향해 거꾸로 밀어 벽을 계속 비볐다.
+    // [v40] 공간 변경 시 경로 폐기 — 실외에서 잡은 경로(문 접근점에서 끝남)를 들고 건물에
+    // 들어오면, 목표 좌표는 그대로라 위 재사용 조건을 통과해 문 안쪽에서 멈춘다(사용자
+    // 보고: 건물 구석의 플레이어를 향해 들어오다 문 앞에서 버벅). 경로를 계획한 공간과
+    // 현재 공간이 달라졌으면 새로 탐색한다.
+    const pb40 = buildingAt(t.x, t.y);
+    if (t.path && pb40 !== t.pathBld) t.path = null, t.pathTx = void 0, t.pathTy = void 0;
     if (t.path && t.path.length && void 0 !== t.pathTx && Math.abs(t.pathTx - e) <= 34 && Math.abs(t.pathTy - a) <= 34 && (void 0 === t.pathBad36 || tl - t.pathBad36 > .6)) {
       const w39 = t.path[Math.min(t.pi || 0, t.path.length - 1)];
       // 0.6초 쿨 — 매 프레임 재탐색 예산을 태우지 않도록(경로가 계속 어긋나는 경우만 재계획)
@@ -1086,7 +1102,11 @@
             }
             return fb || de(cx, cy, rad);
           };
-          const f = snap36(n, i, 6, t.x, t.y);
+          // [v40] 주의: 이 IIFE 안에서 t/e는 '시작 좌표 숫자'다(NPC 객체가 아님).
+          // 기존 t.x/t.y는 undefined가 되어 ① 시작 스냅의 몸 너비 가시 검사가 무력화되고
+          // ② 아래 buildingAt(t.x,t.y)가 항상 null이 되어 '실내→실외 문점' 폴백이 상시
+          // 발동했다(건물 구석에 붙은 대상을 경찰이 못 들어오고 문 앞에서 왕복하던 원인).
+          const f = snap36(n, i, 6, t, e);
           let c = snap36(r, s, 4, a, l);
           if (!f || !c) return null;
           const h = f[1] * te + f[0];
@@ -1099,25 +1119,35 @@
             // 벽 포인트만 오가며 영구 우왕좌왕했다(계측: 경찰이 남쪽 건물 내 파묘린 지역에서
             // hunt/respond 진동 30초+). 문 통과 보장 칸 덕에 바깥 문점은 시작과 같은 지역이므로
             // 경로가 반드시 나오고, 밖에 나선 뒤 정상 문 2단 동선으로 목표를 다시 잡는다.
-            const sb = buildingAt(t.x, t.y),
-              sdp = sb && sb.doorObj && doorPts(sb);
-            const dcell = sdp ? ye(sdp.o.x, sdp.o.y) : null;
-            if (dcell && !oe[dcell[1] * te + dcell[0]] && se[dcell[1] * te + dcell[0]] === se[h]) {
-              c = dcell, y = dcell[1] * te + dcell[0]
+            // [v40] 위 폴백은 '시작이 실외'일 때만 바깥 문점으로 보낸다. 실내에서 목표가
+            // 같은 건물의 구석 파편 지역에 걸린 경우까지 바깥 문점으로 보내면, 들어온 경찰을
+            // 다시 밖으로 내보내 문 앞에서 안/밖을 오가게 된다(사용자 보고). 목표가 건물
+            // 내부면 먼저 '시작 지역이면서 그 건물 안'인 가장 가까운 칸으로 스냅한다.
+            const sb = buildingAt(t, e),
+              gb35 = buildingAt(a, l),
+              inCell = gb35 ? deIn(r, s, 9, se[h], gb35) : null;
+            if (inCell) {
+              c = inCell, y = inCell[1] * te + inCell[0]
             } else {
-              // [v35] 진입 버전 — 시작이 실외이고 목표가 '들어갈 수 있는 건물' 안(다른 지역)이면
-              // 목표를 그 건물 문 안쪽 접근점으로 바꿔 먼저 들어간 뒤 원 목표를 다시 잡는다.
-              // 기존 deR 재스냅은 목표를 시작 쪽 지역(벽 근처 칸)으로 옮겨 경찰이 벽을
-              // 뚫으려고 비끼는(사용자 보고) 동선을 만들었다.
-              const gb35 = buildingAt(a, l),
-                gdp35 = gb35 && gb35.doorObj && doorPts(gb35),
-                icell = gdp35 ? ye(gdp35.i.x, gdp35.i.y) : null;
-              if (!sb && icell && !oe[icell[1] * te + icell[0]] && se[icell[1] * te + icell[0]] === se[h]) {
-                c = icell, y = icell[1] * te + icell[0]
+              const sdp = sb && sb.doorObj && doorPts(sb),
+                dp40 = sdp ? sb === gb35 ? sdp.i : sdp.o : null,
+                dcell = dp40 ? ye(dp40.x, dp40.y) : null;
+              if (dcell && !oe[dcell[1] * te + dcell[0]] && se[dcell[1] * te + dcell[0]] === se[h]) {
+                c = dcell, y = dcell[1] * te + dcell[0]
               } else {
-                const alt = deR(r, s, 9, se[h]);
-                if (!alt) return null;
-                c = alt, y = alt[1] * te + alt[0]
+                // [v35] 진입 버전 — 시작이 실외이고 목표가 '들어갈 수 있는 건물' 안(다른 지역)이면
+                // 목표를 그 건물 문 안쪽 접근점으로 바꿔 먼저 들어간 뒤 원 목표를 다시 잡는다.
+                // 기존 deR 재스냅은 목표를 시작 쪽 지역(벽 근처 칸)으로 옮겨 경찰이 벽을
+                // 뚫으려고 비끼는(사용자 보고) 동선을 만들었다.
+                const gdp35 = gb35 && gb35.doorObj && doorPts(gb35),
+                  icell = gdp35 ? ye(gdp35.i.x, gdp35.i.y) : null;
+                if (!sb && icell && !oe[icell[1] * te + icell[0]] && se[icell[1] * te + icell[0]] === se[h]) {
+                  c = icell, y = icell[1] * te + icell[0]
+                } else {
+                  const alt = deR(r, s, 9, se[h]);
+                  if (!alt) return null;
+                  c = alt, y = alt[1] * te + alt[0]
+                }
               }
             }
           }
@@ -1201,7 +1231,7 @@
         }(t.x, t.y, e, a, ic);
         // [v36] 경로 확보 성공 시 대기 탈출 실패 카운터 리셋
         l && (t.standEsc = 0, t.standDeep = 0);
-        if (t.pathTx = e, t.pathTy = a, t.pi = 0, t.path = l, !l) {
+        if (t.pathTx = e, t.pathTy = a, t.pi = 0, t.path = l, t.pathBld = buildingAt(t.x, t.y), !l) {
           // [v27b] 실패 시 유예 시간 기록 — 유예 동안은 ao(직진+언스틱)로 몸을 빼낸 뒤 재탐색
           t.pFailT = tl + .45;
           // [v20] 경로 실패 시에도 제자리에 멈추지 않고 직선 이동으로 폴백 —
@@ -1417,7 +1447,11 @@
         t.orbS > 4.5 && a < 70 && t.idleT <= 0 && (t.path = null, t.vx *= .3, t.vy *= .3, t.state = "wander", Vl(t, !0)), t.orbT = 0
       }(t, e), t.tAng += r(t.tAng, t.ang) * i(10, e), t.fAng += r(t.fAng, t.ang) * i(6, e);
     {
-      const a = Math.hypot(t.vx, t.vy);
+      // [v44] 실제 이동 속도 — 의도 속도(vx/vy)와 분리해 추적한다. 벽에 막혀 제자리인데
+      // 다리만 젓는 '제자리걸음'을 애니메이션 단계(phase)와 ra() 양쪽에서 막는다.
+      const mv = Math.min(420, Math.hypot(t.x - (void 0 !== t.px ? t.px : t.x), t.y - (void 0 !== t.py ? t.py : t.y)) / (e > 1e-4 ? e : 1e-4));
+      t.mvSpd = void 0 === t.mvSpd ? mv : t.mvSpd + (mv - t.mvSpd) * Math.min(1, 14 * e);
+      const a = void 0 !== t.mvSpd ? t.mvSpd : Math.hypot(t.vx, t.vy);
       t.phase += (a <= 100 ? .07 * a : 7 + .045 * (a - 100)) * e * (t._im && t._im < 1 ? .74 : 1)
     }
     if (t.ext += (("flee" === t.state || "gangup" === t.state ? .55 : .4) - t.ext) * i(6, e), t.guardT = Math.max(0, (t.guardT || 0) - e), t.stepT = Math.max(0, (t.stepT || 0) - e), t.chatT = Math.max(0, (t.chatT || 0) - e), t.punchT >= 0) {

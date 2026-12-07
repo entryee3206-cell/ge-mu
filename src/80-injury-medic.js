@@ -31,6 +31,9 @@
   }];
   let MEDQ = [];   // 119 배차 대기열 — { x, y, pat, claimed }
   let MEDW = [];   // 도보 출동 임무 — 병원 인근 환자(차량 투입 거리 미만)
+  // [v40] 앰비언트 응급 — 플레이어 근처에서 가끔 시민이 쓰러져 구급 출동 장면이
+  // 도시에 더 자주 보이게 한다(사용자 요청: 구급 치료 장면을 더 많이).
+  let ambEventT = e(35, 70);
 
   function injLv(t) {
     if (!t || t.dead) return 0;
@@ -106,7 +109,9 @@
       "civ" === t.kind && "medic" !== t.behavior && !t.medWork && 2 === lv && !t.stabilized && !t.carriedBy && !(t.downT > 0) && Math.random() < .3 * dt && (t.downT = e(2.6, 4.6), Ea(t, ["갈비뼈가…", "일어날 수가 없어…", "구급차… 빨리…"][a(0, 2)], "#f2f2ee"))
       // 위독자 본인 119 신고(경찰은 무전)
       // [v29] 중상(2) 또는 쓰러진 중등증(1+downT), 복귀 중(return) 구급차도 즉시 재출동
-      if ((2 === lv || 1 === lv && t.downT > 0) && !t.medReqDone && !(t.medCd > 0) && (!medReq || ambSt && "return" === ambSt.stage)) {
+      // [v40] 동시 요청 상한(MEDQ 6)으로 완화 — 기존엔 전역 단일 요청(medReq)만 허용해
+      // 한 현장이 처리 중이면 다른 위독자가 신고를 못 해 구급 출동이 드물었다(사용자 보고).
+      if ((2 === lv || 1 === lv && t.downT > 0) && !t.medReqDone && !(t.medCd > 0) && MEDQ.length < 6) {
         void 0 === t.medRepT && (t.medRepT = e(1.4, 3));
         t.medRepT -= dt;
         if (t.medRepT <= 0) {
@@ -136,12 +141,15 @@
     const m = p.carriedBy;
     if (!m || m.dead) return;
     const a2 = m.fAng,
-      x = m.x + Math.cos(a2) * 11,
-      y = m.y + Math.sin(a2) * 11,
+      x = m.x + Math.cos(a2) * 18,
+      y = m.y + Math.sin(a2) * 18,
       un = p.pal.uni || "#dfe7ec",
       sk = p.pal.skin || "#e6b892",
-      hr = p.pal.hair || "#2b2b30";
-    B.save(), B.translate(x, y), B.rotate(a2);
+      hr = p.pal.hair || "#2b2b30",
+      // [v40] 들것 스케일 — 몸통과 같은 배율(cs)로 줄인다. 기존엔 1.0배로 그려
+      // 환자가 실물보다 1.4배 크게 보였다(사용자 보고: 들것 환자 모델이 너무 큼).
+      sc40 = (m.cs || .68) * .92;
+    B.save(), B.translate(x, y), B.rotate(a2), B.scale(sc40, sc40);
     // 지면 그림자
     B.fillStyle = "rgba(0,0,0,.18)", B.beginPath(), B.ellipse(0, 4.5, 19, 9.5, 0, 0, t), B.fill();
     // 바퀴 4개 + 다리
@@ -179,11 +187,9 @@
     B.beginPath(), B.moveTo(6.4, -3.4), B.lineTo(2.6, -4.4), B.lineTo(-2.4, -3.2), B.stroke();
     B.beginPath(), B.moveTo(6.4, 3.4), B.lineTo(2.6, 4.4), B.lineTo(-2.4, 3.2), B.stroke();
     B.fillStyle = sk, B.beginPath(), B.arc(-3.4, -3, 1.9, 0, t), B.fill(), B.beginPath(), B.arc(-3.4, 3, 1.9, 0, t), B.fill();
-    // 머리 — 베개 위, 눈은 감은 상태
+    // 머리 — 베개 위, 눈 묘사 없이(그림체 단순화, 사용자 요청)
     B.save(), B.translate(10.6, 0), B.fillStyle = sk, B.beginPath(), B.ellipse(0, 0, 4.6, 4.2, 0, 0, t), B.fill();
     B.fillStyle = hr, B.beginPath(), B.ellipse(-2.4, 0, 3.6, 4.4, 0, .55 * Math.PI, 1.45 * Math.PI, !0), B.closePath(), B.fill(), B.beginPath(), B.ellipse(-1.6, 0, 4.2, 4.6, 0, .5 * Math.PI, 1.5 * Math.PI), B.fill();
-    B.strokeStyle = "rgba(40,30,26,.7)", B.lineWidth = .8;
-    B.beginPath(), B.moveTo(1.6, -2), B.lineTo(3.2, -1.7), B.moveTo(1.6, 2), B.lineTo(3.2, 1.7), B.stroke();
     B.restore();
     B.restore()
   }
@@ -469,7 +475,7 @@
         break;
       case "carry": {
         if (pat.carriedBy !== m) return void(W.stop = !0);
-        pat.x = m.x + Math.cos(m.fAng) * 11, pat.y = m.y + Math.sin(m.fAng) * 11;
+        pat.x = m.x + Math.cos(m.fAng) * 18, pat.y = m.y + Math.sin(m.fAng) * 18;
         // [v35] 도보 출동 — 구급차 없이 침대(없으면 병원 문 앞)까지 직접 호송해 눕힌다
         if (!U.car) {
           const bed = freeBed30(),
@@ -502,7 +508,7 @@
       // [v35] 침대 호손 — 대원이 들것으로 병동 침대까지 걸어가 눕힌다
       case "tobed": {
         if (pat.carriedBy !== m) return void(W.stop = !0);
-        pat.x = m.x + Math.cos(m.fAng) * 11, pat.y = m.y + Math.sin(m.fAng) * 11;
+        pat.x = m.x + Math.cos(m.fAng) * 18, pat.y = m.y + Math.sin(m.fAng) * 18;
         const bed = S.bed;
         const d = Math.hypot(m.x - (bed.x + bed.w / 2), m.y - (bed.y + bed.h / 2));
         if (d < 30) {
@@ -598,32 +604,50 @@
     };
   function helpScan() {
     helpDbg.calls++;
+    // [v44] 부축 후보 확대 — 기존엔 경상(lv1)·서 있는 사람만 도왔다. '크게 다친'(lv2) 사람과
+    // 쓰러진(downT) 사람도 주변 시민이 어깨를 빌려 병원으로 호송한다(사용자 보고).
     helpBusy = R.filter(q2 => "help" === q2.state || "carryHelp" === q2.state).length;
-    if (helpBusy >= 2) return;
+    if (helpBusy < 2)
+      for (const q of R) {
+        if (q.dead || q.carriedBy || q.inAmb || q.helpCd > 0 || "medic" === q.behavior) continue;
+        const qlv2 = injLv(q);
+        if (qlv2 < 1) continue;
+        helpDbg.cands++;
+        const hb9 = buildingAt(q.x, q.y);
+        if (hb9 && "hospital" === hb9.type) continue;
+        const helper = R.find(w3 => w3 !== q && !w3.dead && !w3.carriedBy && !w3.inAmb && "help" !== w3.state && "carryHelp" !== w3.state && "flee" !== w3.state && "stun" !== w3.state && ("wander" === w3.state || "gawk" === w3.state || "visit" === w3.state || "hangout" === w3.state) && "staff" !== w3.behavior && "guard" !== w3.behavior && "medic" !== w3.behavior && "patient" !== w3.behavior && s(w3.x, w3.y, q.x, q.y) < 67600 && ga(w3.x, w3.y, q.x, q.y, !0) && sameSpace(w3.x, w3.y, q.x, q.y) && (w3.helpCd || 0) <= 0 && (w3.medCallT || 0) <= 0 && Math.random() < .5);
+        if (!helper) continue;
+        helpDbg.picked++;
+        helper.helpP = q, helper.helpT = e(14, 22), helper.state = "help", helper.path = null, helper.pathTx = void 0, helper.pathTy = void 0, Zl(helper);
+        Ea(helper, ["어휴, 다쳤네! 병원까지 데려다 줄게요.", "괜찮으세요? 어깨 빌려드릴게요.", "조금만 기세요, 병원이 가까워요."][a(0, 2)], "#f2f2ee");
+        break
+      }
+    // [v44] 119 신고 연출 — 중상자(lv2) 주변의 건강한 시민이 휴대폰을 꺼내 신고한다.
+    // (구급차는 부상자 본인 신고로도 출동하지만, 주변 사람이 반응하지 않는 것처럼 보이던 문제)
     for (const q of R) {
-      if (q.dead || q.carriedBy || q.inAmb || q.helpCd > 0 || "medic" === q.behavior) continue;
-      const qlv2 = injLv(q);
-      if (1 !== qlv2 || q.downT > 0) continue;
-      helpDbg.cands++;
-      const hb9 = buildingAt(q.x, q.y);
-      if (hb9 && "hospital" === hb9.type) continue;
-      const helper = R.find(w3 => w3 !== q && !w3.dead && !w3.carriedBy && !w3.inAmb && "help" !== w3.state && "carryHelp" !== w3.state && "flee" !== w3.state && "stun" !== w3.state && ("wander" === w3.state || "gawk" === w3.state || "visit" === w3.state || "hangout" === w3.state) && "staff" !== w3.behavior && "guard" !== w3.behavior && "medic" !== w3.behavior && "patient" !== w3.behavior && s(w3.x, w3.y, q.x, q.y) < 67600 && ga(w3.x, w3.y, q.x, q.y, !0) && sameSpace(w3.x, w3.y, q.x, q.y) && (w3.helpCd || 0) <= 0 && Math.random() < .5);
-      if (!helper) continue;
-      helpDbg.picked++;
-      helper.helpP = q, helper.helpT = e(14, 22), helper.state = "help", helper.path = null, helper.pathTx = void 0, helper.pathTy = void 0, Zl(helper);
-      Ea(helper, ["어휴, 다쳤네! 병원까지 데려다 줄게요.", "괜찮으세요? 어깨 빌려드릴게요.", "조금만 기세요, 병원이 가까워요."][a(0, 2)], "#f2f2ee");
-      break
+      if (q.dead || q.carriedBy || q.inAmb || injLv(q) < 2) continue;
+      if (q.medCallAround46 && tl - q.medCallAround46 < 10) continue;
+      const caller = R.find(w => w !== q && !w.dead && !w.carriedBy && !w.inAmb && injLv(w) === 0 && "medic" !== w.behavior && "patient" !== w.behavior && "help" !== w.state && "carryHelp" !== w.state && "flee" !== w.state && "stun" !== w.state && "reporting" !== w.state && ("wander" === w.state || "gawk" === w.state || "visit" === w.state || "hangout" === w.state) && s(w.x, w.y, q.x, q.y) < 360 * 360 && ga(w.x, w.y, q.x, q.y, !0) && sameSpace(w.x, w.y, q.x, q.y) && (w.medCallCd || 0) <= 0 && !(w.medCallT > 0));
+      if (!caller) continue;
+      q.medCallAround46 = tl;
+      caller.medCallT = e(2.6, 4.2), caller.medCallCd = e(16, 26);
+      caller.state = "gawk", caller.gawkP = { x: q.x, y: q.y }, caller.gawkT = caller.medCallT + .2, caller.path = null, caller.vx = caller.vy = 0;
+      Ea(caller, ["119에 신고할게요! 구급차 불러요!", "다친 사람이 있어요! 빨리 와주세요!", "여보세요? 응급 상황이에요!"][a(0, 2)], "#f2f2ee");
     }
   }
   function medScan() {
     // [v29] 부축 스캔은 구급차 상태와 무관하게 항상 돌린다
     helpScan();
     // [v35] 환자 스캔 — 발견되면 배차 대기열에 접수한다(가용 유닛이 배차받는다)
+    const hC40 = { x: Ct.x + Ct.w / 2, y: Ct.y + Ct.h / 2 };
     for (const q of R) {
       const qlv = injLv(q);
-      // [v29] 중상(2)에 더해 '쓰러진 중등증(1+downT)'도 119 대상 — 바닥에 누운 사람은 위급
-      if (q.dead || q.inAmb || q.medReqDone || q.medCd > 0 || (2 !== qlv && !(1 === qlv && q.downT > 0))) continue;
-      if (MEDQ.length >= 4) break;
+      // [v40] 병원 인근 환자는 경증이라도 능동 접수한다 — 사용자 요청: "구급대원은 병원
+      // 주변에 환자 발견 시 치료하러 가게 하라 적극적으로". 그 외 지역은 기존대로 중상(2)
+      // 또는 쓰러진 중등증(1+downT)만 119 대상.
+      const nearHosp40 = s(hC40.x, hC40.y, q.x, q.y) < 640 * 640;
+      if (q.dead || q.inAmb || q.medReqDone || q.medCd > 0 || (2 !== qlv && !(1 === qlv && (q.downT > 0 || nearHosp40)))) continue;
+      if (MEDQ.length >= 6) break;
       let rep = null,
         copSeen = !1;
       for (const c of C)
@@ -639,12 +663,13 @@
             break
           }
         }
-      if (!copSeen && !rep) {
+      // [v40] 병원 인근은 목격자 없이도 접수(병원 스태프가 상시 관찰) — 도보 대원이 바로 뜬다
+      if (!copSeen && !rep && !nearHosp40) {
         q.medSeen = 0;
         continue
       }
       q.medSeen = (q.medSeen || 0) + .5;
-      if (q.medSeen >= 1.5) {
+      if (q.medSeen >= (nearHosp40 ? .5 : 1.2)) {
         q.medReqDone = !0, q.medCd = 25;
         rep && Ea(rep, "많이 다쳤어요! 제가 구급차 불렀어요!", "#f2f2ee");
         requestMed(q.x, q.y, q);
@@ -653,7 +678,7 @@
     }
     // [v35] 배차 — ①병원 인근은 도보 응급대원 ②그 외 최근접 가용 구급차
     const h30 = ambHome();
-    if (MEDW.length < 2)
+    if (MEDW.length < 3)
       for (const r of MEDQ) {
         if (r.claimed) continue;
         if (s(h30.x, h30.y, r.x, r.y) < 640 * 640) {
@@ -699,6 +724,24 @@
     if (ambScanT <= 0) {
       ambScanT = .5;
       medScan()
+    }
+    // [v40] 앰비언트 응급 — 플레이어 시야 근처의 건강한 시민이 드물게 쓰러진다.
+    // 구급대원이 달려와 처치하는 장면을 도시에서 더 자주 볼 수 있게 한다(사용자 요청).
+    ambEventT -= dt;
+    if (ambEventT <= 0) {
+      ambEventT = e(45, 95);
+      if (MEDQ.length < 3 && !Ua.dead && !Ua.veh && !Ua.sitting) {
+        const cands = R.filter(q => !q.dead && !q.inAmb && !q.carriedBy && !q.sitting && q.downT <= 0 && "medic" !== q.behavior && "patient" !== q.behavior && injLv(q) === 0 && !buildingAt(q.x, q.y));
+        const near = cands.filter(q => {
+          const d = Math.hypot(q.x - Ua.x, q.y - Ua.y);
+          return d > 130 && d < 760
+        });
+        if (near.length) {
+          const q = near[a(0, near.length - 1)];
+          q.hp = Math.min(q.hp, q.maxHp * .24), q.downT = e(3, 5), q.medReqDone = !1, q.medCd = 0, q.medSeen = 0;
+          Ea(q, ["으윽…!", "가슴이…!", "도와주세요…"][a(0, 2)], "#f2f2ee")
+        }
+      }
     }
     ensureFleet30();
     // [v35] 플릿 순회 — 유닛별 갱신 직전에 별칭(amb·ambSt·medReq)을 세우고, 갱신 뒤
@@ -905,10 +948,17 @@
     // 멀리 있는 경찰만 신고 좌표로 향하게 한다.
     // [v27b] 범죄 건물 안에서 수색 중(hunt)인 경찰은 같은 건물 재신고로 리셋하지 않는다 —
     // 실내 수색이 매번 respond로 되돌아가 밖으로 끌려 나오는 진동을 끊는다.
+    // [v40] 출동 인원 상한 — 전역 상한(수위 비례)을 넘지 않게 현장 근접 순으로 파견한다.
+    const cap40 = Math.max(0, policeCap40() - responderCount40());
+    let sent40 = 0;
     for (const l of C) {
       if (l.dead || "engage" === l.state || "arrest" === l.state) continue;
       if ("gunsmith" === l.role) continue; // [v30] 주인장은 매장을 지킨다 — 출동에 끌려 나가지 않음
       if (tb && "hunt" === l.state && buildingAt(l.x, l.y) === tb) continue;
+      if (s(l.x, l.y, go.ax, go.ay) > 169e4) continue;
+      const already40 = "respond" === l.state || "hunt" === l.state;
+      if (!already40 && sent40 >= cap40) continue;
+      sent40++;
       l.state = "respond";
       s(l.x, l.y, go.ax, go.ay) < 9e4 ? (l.tx = go.ax + e(-30, 30), l.ty = go.ay + e(-30, 30)) : (l.tx = rptX, l.ty = rptY), l.path = null, a = !0
     }
@@ -1028,10 +1078,10 @@
       tx: f.x,
       ty: f.y,
       burst: 0,
-      burstCool: e(.5, 1.2),
+      burstCool: e(.05, .35),
       // [v22] 경찰 개별 속도(자연화) — 걷는 시민보다 약간 빠르고, 전력질주(212)보단 느리다.
       // 장거리 추전은 체력(스태미너) 감소로 더 느려져 결국 벗어날 수 있다.
-      speed: 2 === n ? e(184, 206) : e(150, 172),
+      speed: 2 === n ? e(172, 190) : e(148, 166),
       dead: !1,
       sidearm: i,
       swingDir: 1,

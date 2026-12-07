@@ -507,12 +507,85 @@
       t.v += l(300 - t.v, -320 * a, t.acc * a)
     } else if (t.v *= Math.exp(-3 * a), Math.abs(t.v) < 40 && !t.unloaded) {
       t.unloaded = !0, t.mission = null, t.sirenOn = !1, L.alarmStop();
-      const a = go.level >= 5 ? 3 : 2;
-      for (let l = 0; l < a; l++) {
-        const a = t.ang + Math.PI / 2 * (l % 2 ? 1 : -1) + e(-.4, .4);
-        Fo(t.x + 34 * Math.cos(a), t.y + 34 * Math.sin(a), go.level >= 4 ? 2 : 1)
+      // [v40] 하차 인원 상한 — 응답 경찰이 이미 상한(수위 비례)이면 더 내리지 않는다.
+      // 기존엔 차량마다 2~3명이 계속 내려 5성에서 15명+가 몰렸다(사용자 보고).
+      const room40 = policeCap40() - responderCount40(),
+        cnt40 = Math.max(0, Math.min(go.level >= 5 ? 3 : 2, room40));
+      for (let l = 0; l < cnt40; l++) {
+        // [v40] 하차 지점 보정 — 경찰차가 벽에 닿은 상태로 하차하면 경찰이 벽을 뚫고
+        // 반대편으로 나오던 오류(사용자 보고). 차 주변 후보(좌우·뒤, 여러 거리) 중
+        // 건물 밖이고 차에서 시야가 뚫린(벽 반대편 아님) 자유 칸을 골라 내린다.
+        const base = t.ang + Math.PI / 2 * (l % 2 ? 1 : -1);
+        let ex = 0, ey = 0, found = !1;
+        for (const off of [34, 52, 26, 66]) {
+          for (const dAng of [0, .55, -.55, 1.05, -1.05]) {
+            const a2 = base + dAng,
+              px = t.x + off * Math.cos(a2),
+              py = t.y + off * Math.sin(a2);
+            if (buildingAt(px, py) || !gaW(t.x, t.y, px, py)) continue;
+            ex = px, ey = py, found = !0;
+            break
+          }
+          if (found) break
+        }
+        if (!found) {
+          const a2 = base + e(-.4, .4);
+          ex = t.x + 34 * Math.cos(a2), ey = t.y + 34 * Math.sin(a2)
+        }
+        Fo(ex, ey, go.level >= 4 ? 2 : 1)
       }
     }
+  }
+
+  // [v40] 문 진입 대기열 — 여러 경찰이 한 건물로 몰릴 때 문 앞에서 서로 겹쳐 벽을 비비며
+  // 같은 방향으로 진동하던 문제(사용자 보고)를 완화한다. 같은 건물로 향하는 동료 중 문에
+  // 더 가까운 자가 있으면, 자기 차례가 될 때까지 문 밖 링(고정 슬롯 각도)으로 흩어져 대기하고,
+  // 차례가 되면(또는 2.6초 이상 기다리면) 들어간다. 반환값이 있으면 그 점으로 이동해야 한다.
+  // [v40] 출동 인원 전역 상한 — 순찰·근무 경찰이 go.level>0이면 무조건 respond로 전환되던
+  // 것을 제한한다(기존엔 별이 뜨면 전 경찰이 몰려 5성에서 15명+가 출동 — 사용자 보고).
+  function responderCount40() {
+    let n = 0;
+    for (const t of C)
+      if (!t.dead && ("respond" === t.state || "hunt" === t.state || "engage" === t.state || "arrest" === t.state)) n++;
+    return n
+  }
+  function policeCap40() {
+    return 3 + Math.round(Math.min(5, go.level))
+  }
+  // 순찰·근무 경찰의 출동 전환 판정 — 경찰서 근무 경찰(role=station)은 전용 출동 인력이라
+  // 항상 응답하고, 그 외 순찰 경찰은 전체 응답 인원이 수위 비례 상한 이하이고 현장
+  // 1200px 이내일 때만 출동한다.
+  function canRespond40(c) {
+    if ("station" === c.role) return !0;
+    return responderCount40() < policeCap40() && s(c.x, c.y, go.ax, go.ay) < 144e4
+  }
+
+  function doorQueue40(c, dt, tx, ty) {
+    if (c.downT > 0 || c.grabbing || c.rescue || c.held30) return null;
+    const tb = buildingAt(void 0 === tx ? c.tx : tx, void 0 === ty ? c.ty : ty);
+    if (!tb || !tb.enter || !tb.doorObj) { c.qWait40 = 0; return null }
+    if (buildingAt(c.x, c.y) === tb) { c.qWait40 = 0; return null }
+    const dp = doorPts(tb);
+    if (!dp) { c.qWait40 = 0; return null }
+    const d = Math.hypot(c.x - dp.o.x, c.y - dp.o.y);
+    if (d > 150) { c.qWait40 = 0; return null }
+    let closer = !1;
+    for (const t of C) {
+      if (t === c || t.dead || t.downT > 0) continue;
+      const tb2 = buildingAt(t.tx, t.ty);
+      if (tb2 !== tb) continue;
+      if (Math.hypot(t.x - dp.o.x, t.y - dp.o.y) < d - 8) { closer = !0; break }
+    }
+    if (!closer || (c.qWait40 || 0) > 2.6) { c.qWait40 = 0; return null }
+    c.qWait40 = (c.qWait40 || 0) + dt;
+    void 0 === c.qAng40 && (c.qAng40 = Math.random());
+    // 문 중심→바깥 접근점 방향을 기준으로 바깥 반원(±75°) 안에 슬롯을 잡는다 —
+    // 링이 벽 안쪽에 생겨 도달 불가가 되지 않게 한다.
+    const dr = tb.doorRect,
+      baseAng = Math.atan2(dp.o.y - (dr.y + dr.h / 2), dp.o.x - (dr.x + dr.w / 2)),
+      ang = baseAng + (c.qAng40 - .5) * 2.6,
+      rad = 30;
+    return { x: dp.o.x + Math.cos(ang) * rad, y: dp.o.y + Math.sin(ang) * rad }
   }
 
   function sn(t) {
@@ -692,41 +765,58 @@
     Cn = document.createElement("canvas");
 
   function An(e, a, cx, cy, l, o) {
-    // [v30] 실제 신호등 — 코너 기둥 + 교차로 중심 방향 마스트 암 + 암 끝 헤드(접근로 정면)
+    // [v41c] 신호등 개편 — 긴 마스트 암 + 백플레이트/하우징 + 3구 렌즈(후광/반사) + 기둥 그림자
     const dx = cx - e, dy = cy - a, dl = Math.hypot(dx, dy) || 1,
       ux = dx / dl, uy = dy / dl,
-      hx = e + ux * 47, hy = a + uy * 47;
-    B.fillStyle = "#3a3e46", B.beginPath(), B.ellipse(e, a, 6.5, 5, 0, 0, t), B.fill(), B.fillStyle = "#555a62", B.beginPath(), B.ellipse(e, a, 3, 2.4, 0, 0, t), B.fill();
-    B.strokeStyle = "#3a3e46", B.lineWidth = 3.6, B.beginPath(), B.moveTo(e, a), B.lineTo(hx, hy), B.stroke(), B.strokeStyle = "#4a4f58", B.lineWidth = 1.4, B.beginPath(), B.moveTo(e, a), B.lineTo(hx, hy), B.stroke();
-    const r = {
-        red: "#e04a3a",
-        yellow: "#e8b23a",
-        green: "#3aa85a"
-      },
-      s = [
-        ["red", -10],
-        ["yellow", 0],
-        ["green", 10]
-      ];
-    if ("v" === l) {
-      B.fillStyle = "#181a1e", f(B, hx - 6.5, hy - 18, 13, 36, 4), B.fill(), B.strokeStyle = "#3a3f46", B.lineWidth = 1.2, f(B, hx - 6.5, hy - 18, 13, 36, 4), B.stroke();
-      for (const [e, a] of s) {
-        const l = e === o;
-        B.fillStyle = l ? r[e] : "#2e3238", B.beginPath(), B.arc(hx, hy + a, 3.8, 0, t), B.fill(), l && (B.globalAlpha = .28, B.beginPath(), B.arc(hx, hy + a, 9, 0, t), B.fill(), B.globalAlpha = 1)
-      }
-    } else {
-      B.fillStyle = "#181a1e", f(B, hx - 18, hy - 6.5, 36, 13, 4), B.fill(), B.strokeStyle = "#3a3f46", B.lineWidth = 1.2, f(B, hx - 18, hy - 6.5, 36, 13, 4), B.stroke();
-      for (const [e, a] of s) {
-        const l = e === o;
-        B.fillStyle = l ? r[e] : "#2e3238", B.beginPath(), B.arc(hx + a, hy, 3.8, 0, t), B.fill(), l && (B.globalAlpha = .28, B.beginPath(), B.arc(hx + a, hy, 9, 0, t), B.fill(), B.globalAlpha = 1)
+      arm = 60, hx = e + ux * arm, hy = a + uy * arm;
+    B.fillStyle = "rgba(0,0,0,.18)", B.beginPath(), B.ellipse(e + 2, a + 3, 7, 5, 0, 0, t), B.fill();
+    B.save(), B.translate(e, a), B.rotate(Math.atan2(uy, ux)), B.fillStyle = "rgba(0,0,0,.12)", B.fillRect(2, -2.6, arm, 5.2), B.restore();
+    B.fillStyle = "#23272d", B.beginPath(), B.arc(e, a, 6.2, 0, t), B.fill();
+    B.fillStyle = "#454c55", B.beginPath(), B.arc(e - 1, a - 1, 3, 0, t), B.fill();
+    B.strokeStyle = "#2c3138", B.lineWidth = 5, B.beginPath(), B.moveTo(e, a), B.lineTo(hx, hy), B.stroke();
+    B.strokeStyle = "#626a75", B.lineWidth = 1.4, B.beginPath(), B.moveTo(e, a), B.lineTo(hx, hy), B.stroke();
+    B.strokeStyle = "#353b43", B.lineWidth = 2.2, B.beginPath();
+    B.moveTo(e + ux * 13, a + uy * 13), B.lineTo(e + ux * 13 - uy * 16, a + uy * 13 + ux * 16), B.stroke();
+    const vert = "v" === l, hw = vert ? 15 : 44, hh = vert ? 44 : 15;
+    B.fillStyle = "#0d0f12", f(B, hx - hw / 2 - 3, hy - hh / 2 - 3, hw + 6, hh + 6, 4), B.fill();
+    B.fillStyle = "#191c21", f(B, hx - hw / 2, hy - hh / 2, hw, hh, 3.5), B.fill();
+    B.strokeStyle = "#3c434c", B.lineWidth = 1, f(B, hx - hw / 2, hy - hh / 2, hw, hh, 3.5), B.stroke();
+    const cols = { red: "#ff4d3d", yellow: "#ffc23d", green: "#3ddc72" },
+      dim = { red: "#4a1f1b", yellow: "#4a3d18", green: "#173a25" },
+      seq = [["red", -14], ["yellow", 0], ["green", 14]];
+    for (const [nm, off] of seq) {
+      const lx = vert ? hx : hx + off, ly = vert ? hy + off : hy;
+      B.fillStyle = "#090b0e", B.beginPath(), B.arc(lx, ly, 5.6, 0, t), B.fill();
+      const on = nm === o;
+      B.fillStyle = on ? cols[nm] : dim[nm], B.beginPath(), B.arc(lx, ly, 4, 0, t), B.fill();
+      if (on) {
+        B.globalAlpha = .3, B.fillStyle = cols[nm], B.beginPath(), B.arc(lx, ly, 10, 0, t), B.fill(), B.globalAlpha = 1;
+        B.fillStyle = "rgba(255,255,255,.6)", B.beginPath(), B.arc(lx - 1.2, ly - 1.2, 1.4, 0, t), B.fill();
       }
     }
+    B.strokeStyle = "rgba(232,200,90,.5)", B.lineWidth = 1.1;
+    f(B, hx - hw / 2 + 1.5, hy - hh / 2 + 1.5, hw - 3, hh - 3, 2.5), B.stroke();
   }
 
   function Wn(e, a, l) {
-    B.fillStyle = "#3a3e46", B.beginPath(), B.ellipse(e, a + 5, 4.5, 3.4, 0, 0, t), B.fill(), B.strokeStyle = "#3a3e46", B.lineWidth = 2.4, B.beginPath(), B.moveTo(e, a + 4), B.lineTo(e, a - 4), B.stroke(), B.fillStyle = "#15171b", f(B, e - 5.5, a - 12, 11, 13, 2.5), B.fill(), B.strokeStyle = "#3a3f46", B.lineWidth = 1, f(B, e - 5.5, a - 12, 11, 13, 2.5), B.stroke(), l ? (B.fillStyle = "#3ac06a", B.fillRect(e - 2.4, a - 9.6, 4.8, 7.8), B.fillRect(e - 3.6, a - 6.6, 7.2, 2.2), B.globalAlpha = .25, B.beginPath(), B.arc(e, a - 5.5, 6.5, 0, t), B.fill(), B.globalAlpha = 1) : (B.fillStyle = "#e06a3a", B.beginPath(), B.arc(e, a - 5.6, 2.9, 0, t), B.fill(), B.fillRect(e - 3, a - 3.6, 6, 1.8))
+    // 보행 신호 — 기둥 + 2구 하우징 + 활성 렌즈 후광
+    B.fillStyle = "rgba(0,0,0,.15)", B.beginPath(), B.ellipse(e + 1.5, a + 3, 5, 3.2, 0, 0, t), B.fill();
+    B.fillStyle = "#2a2f36", B.beginPath(), B.arc(e, a + 4, 3, 0, t), B.fill();
+    B.strokeStyle = "#3a4048", B.lineWidth = 2.2, B.beginPath(), B.moveTo(e, a + 4), B.lineTo(e, a - 4), B.stroke();
+    B.fillStyle = "#14171b", f(B, e - 6, a - 19, 12, 16, 2.5), B.fill();
+    B.strokeStyle = "#3a4048", B.lineWidth = 1, f(B, e - 6, a - 19, 12, 16, 2.5), B.stroke();
+    B.fillStyle = l ? "#331414" : "#ff4d3d", B.beginPath(), B.arc(e, a - 15, 2.5, 0, t), B.fill();
+    B.fillStyle = l ? "#3ddc72" : "#2a2e35", B.beginPath(), B.arc(e, a - 9, 2.5, 0, t), B.fill();
+    B.globalAlpha = .26, B.fillStyle = l ? "#3ddc72" : "#ff4d3d", B.beginPath(), B.arc(e, a - (l ? 9 : 15), 6.5, 0, t), B.fill(), B.globalAlpha = 1;
+    B.fillStyle = l ? "#eafff2" : "#ffd9d4";
+    if (l) {
+      B.fillRect(e - 1.4, a - 12, 2.8, 3.4);
+      B.fillRect(e - 2.4, a - 8.4, 1.3, 3), B.fillRect(e + 1.1, a - 8.4, 1.3, 3)
+    } else {
+      B.fillRect(e - 1.4, a - 17.5, 2.8, 3.4);
+      B.fillRect(e - 2.3, a - 14, 1.3, 3), B.fillRect(e + 1, a - 14, 1.3, 3)
+    }
   }
-
   function In(t) {
     const e = t.x + 2,
       a = t.y + 2,
@@ -743,6 +833,19 @@
           for (let t = 0; t < 240; t++) B.fillStyle = n() < .5 ? "rgba(90,100,90,.1)" : "rgba(190,170,120,.12)", B.fillRect(e + n() * l, a + n() * o, 1.6, 1.6)
         }
         B.strokeStyle = "rgba(110,90,38,.5)", B.lineWidth = 2, B.strokeRect(e + 6, a + 6, l - 12, o - 12), B.fillStyle = "rgba(80,110,150,.08)", B.fillRect(e + 56, a + 178, 404, 86), B.fillStyle = "rgba(80,110,150,.07)", B.fillRect(e + 410, a + 150, 104, 146), B.fillStyle = "rgba(58,62,70,.1)", B.fillRect(e + l - 180, a + 10, 170, 120);
+        break
+      }
+      case "office": {
+        // [v45] 사무실 카펫 타일 + 입구 우드 스트립
+        const ts = 30;
+        for (let n = a, i = 0; n < a + o; n += ts, i++)
+          for (let r = e, s = 0; r < e + l; r += ts, s++)
+            B.fillStyle = (i + s) % 2 ? "#d6d3ca" : "#dedbd2", B.fillRect(r, n, Math.min(ts, e + l - r), Math.min(ts, a + o - n));
+        B.strokeStyle = "rgba(110,108,102,.14)", B.lineWidth = 1;
+        for (let r = e; r < e + l; r += ts) B.beginPath(), B.moveTo(r, a), B.lineTo(r, a + o), B.stroke();
+        for (let n = a; n < a + o; n += ts) B.beginPath(), B.moveTo(e, n), B.lineTo(e + l, n), B.stroke();
+        const dr = t.doorRect;
+        dr && (B.fillStyle = "rgba(168,135,91,.55)", B.fillRect(dr.x + 4, a + o - 34, dr.w - 8, 34));
         break
       }
       case "hospital": {
@@ -797,6 +900,20 @@
         B.fillStyle = "rgba(180,110,60,.14)", B.fillRect(e + l - 110, a + 20, 100, 90);
         break
       }
+      case "gym": {
+        // [v42] 헬스장 — 우드 플로어 + 상단 거울 벽 + 웨이트존 매트
+        B.fillStyle = "rgba(150,105,60,.16)", B.fillRect(e, a, l, o);
+        B.strokeStyle = "rgba(70,45,25,.18)", B.lineWidth = 1;
+        for (let t = a + 16; t < a + o; t += 16) {
+          B.beginPath(), B.moveTo(e, t), B.lineTo(e + l, t), B.stroke()
+        }
+        for (let t = e + 70; t < e + l; t += 140) {
+          B.beginPath(), B.moveTo(t, a), B.lineTo(t, a + o), B.stroke()
+        }
+        B.fillStyle = "rgba(170,200,220,.18)", B.fillRect(e + 8, a + 6, l - 16, 24);
+        B.fillStyle = "rgba(255,255,255,.16)", B.fillRect(e + 10, a + 8, l - 20, 3);
+        break
+      }
       default:
         B.strokeStyle = "rgba(0,0,0,.12)", B.lineWidth = 1;
         for (let e = t.x + 30; e < t.x + t.w - 20; e += 34) B.beginPath(), B.moveTo(e, t.y + 4), B.lineTo(e, t.y + t.h - 4), B.stroke()
@@ -804,6 +921,8 @@
   }
 
   function Ln(a) {
+    // [v45] 사무실/광장 가장자리 신규 소품 — 47-office.js가 그린다.
+    if (officeProp47(a)) return;
     const {
       x: l,
       y: o,
@@ -1070,6 +1189,233 @@
       case "dishes":
         B.fillStyle = "#e8e4da", B.beginPath(), B.arc(l + .28 * n, o + .5 * i, 5, 0, t), B.arc(l + .72 * n, o + .5 * i, 5, 0, t), B.fill(), B.fillStyle = "#b8362e", B.beginPath(), B.arc(l + .28 * n, o + .5 * i, 2.6, 0, t), B.arc(l + .72 * n, o + .5 * i, 2.6, 0, t), B.fill();
         break;
+      // ===== [v42] 헬스장 · 마트 · 농구장 소품 ==============================
+      case "gymmat45":
+        B.fillStyle = "rgba(60,70,86,.28)", f(B, l, o, n, i, 5), B.fill();
+        B.strokeStyle = "rgba(200,220,235,.35)", B.lineWidth = 2, f(B, l + 5, o + 5, n - 10, i - 10, 3), B.stroke();
+        break;
+      case "benchpress45": {
+        const cx = l + n / 2, cy = o + i / 2;
+        B.fillStyle = "rgba(0,0,0,.18)", B.beginPath(), B.ellipse(cx + 2, cy + 12, n * .46, 6, 0, 0, t), B.fill();
+        B.fillStyle = "#2e3138", f(B, l + 8, o + 4, n - 16, i - 8, 4), B.fill();
+        B.fillStyle = "#4a4f58", f(B, l + 12, o + 7, n - 24, i - 14, 3), B.fill();
+        B.fillStyle = "#8a929e", B.fillRect(l + 10, cy - 1.5, n - 20, 3);
+        for (const sgn of [-1, 1]) {
+          const ax = cx + sgn * (n * .33);
+          B.fillStyle = "#1c1e22", B.beginPath(), B.arc(ax, cy - 2, 7.5, 0, t), B.fill();
+          B.fillStyle = "#3a3e46", B.beginPath(), B.arc(ax, cy - 2, 5.6, 0, t), B.fill()
+        }
+        break
+      }
+      case "treadmill45": {
+        const cx = l + n / 2, cy = o + i / 2;
+        B.fillStyle = "rgba(0,0,0,.18)", f(B, l + 3, o + 5, n, i, 4), B.fill();
+        B.fillStyle = "#2a2e36", f(B, l, o, n, i, 4), B.fill();
+        B.fillStyle = "#4a4f58", f(B, l + 4, o + 12, n - 8, i - 20, 2), B.fill();
+        B.strokeStyle = "rgba(20,20,24,.5)", B.lineWidth = 1;
+        for (let y2 = o + 16; y2 < o + i - 10; y2 += 7) {
+          B.beginPath(), B.moveTo(l + 5, y2), B.lineTo(l + n - 5, y2), B.stroke()
+        }
+        B.fillStyle = "#7a828c", B.fillRect(l + 3, o + 2, n - 6, 7);
+        B.fillStyle = Math.floor(tl * 2) % 2 ? "#7ad0e8" : "#3a6a8a", B.fillRect(l + n / 2 - 3, o + 4, 6, 3);
+        break
+      }
+      case "bag45": {
+        const cx = l + n / 2, sw = Math.sin(tl * 1.6 + l * .03) * 1.6;
+        B.fillStyle = "rgba(0,0,0,.16)", B.beginPath(), B.ellipse(cx + 2, o + i + 2, 9, 4, 0, 0, t), B.fill();
+        B.strokeStyle = "#6a6e76", B.lineWidth = 1.4;
+        B.beginPath(), B.moveTo(cx, o - 8), B.lineTo(cx + sw, o + i * .2), B.stroke();
+        B.fillStyle = "#7a2e28", B.beginPath(), B.ellipse(cx + sw, o + i * .54, n * .42, i * .36, sw * .05, 0, t), B.fill();
+        B.fillStyle = "#9a3a30", B.beginPath(), B.ellipse(cx + sw - 2, o + i * .48, n * .28, i * .22, 0, 0, t), B.fill();
+        B.strokeStyle = "rgba(30,16,12,.4)", B.lineWidth = 1.2, B.beginPath(), B.ellipse(cx + sw, o + i * .54, n * .28, i * .2, 0, 0, t), B.stroke();
+        break
+      }
+      case "dumbbell45": {
+        B.fillStyle = "#3a3e46", B.fillRect(l, o + i - 8, n, 8);
+        B.fillStyle = "#5a606a", B.fillRect(l, o + 2, n, 3);
+        const cnt = Math.max(2, Math.floor(n / 24));
+        for (let k = 0; k < cnt; k++) {
+          const x2 = l + 9 + k * (n - 18) / Math.max(1, cnt - 1);
+          B.fillStyle = "#1c1e22", B.beginPath(), B.arc(x2 - 3, o + 8, 3.4, 0, t), B.arc(x2 + 3, o + 8, 3.4, 0, t), B.fill();
+          B.fillStyle = "#8a929e", B.fillRect(x2 - 4, o + 7, 8, 2.4)
+        }
+        break
+      }
+      case "pullup45": {
+        B.strokeStyle = "#5a606a", B.lineWidth = 3;
+        B.beginPath(), B.moveTo(l + 4, o + i), B.lineTo(l + 4, o + 2), B.lineTo(l + n - 4, o + 2), B.lineTo(l + n - 4, o + i), B.stroke();
+        B.strokeStyle = "#8a929e", B.lineWidth = 4;
+        B.beginPath(), B.moveTo(l + 2, o + 5), B.lineTo(l + n - 2, o + 5), B.stroke();
+        break
+      }
+      case "court45": {
+        // 야외 농구장 — 어두운 아스팔트 + 흰 라인 + 센터서클 + 3점 라인
+        B.fillStyle = "#33424a", B.fillRect(l, o, n, i);
+        B.fillStyle = "rgba(255,255,255,.035)", B.fillRect(l + 6, o + 6, n - 12, i - 12);
+        const cy = o + i / 2;
+        B.strokeStyle = "rgba(240,238,228,.85)", B.lineWidth = 2;
+        B.strokeRect(l + 12, o + 12, n - 24, i - 24);
+        B.beginPath(), B.moveTo(l + n / 2, o + 12), B.lineTo(l + n / 2, o + i - 12), B.stroke();
+        B.beginPath(), B.arc(l + n / 2, cy, 32, 0, t), B.stroke();
+        B.strokeRect(l + 12, cy - 54, 116, 108);
+        B.strokeRect(l + n - 128, cy - 54, 116, 108);
+        B.beginPath(), B.arc(l + 12, cy, 108, -Math.PI / 2, Math.PI / 2), B.stroke();
+        B.beginPath(), B.arc(l + n - 12, cy, 108, Math.PI / 2, Math.PI * 1.5), B.stroke();
+        B.beginPath(), B.arc(l + 128, cy, 30, 0, t), B.stroke();
+        B.beginPath(), B.arc(l + n - 128, cy, 30, 0, t), B.stroke();
+        B.strokeStyle = "rgba(240,238,228,.28)", B.lineWidth = 1.5;
+        B.beginPath(), B.arc(l + n / 2, cy, 60, 0, t), B.stroke();
+        break
+      }
+      case "hoop45": {
+        const cx = l + n / 2, cy = o + i / 2, mouth = a.mouth || 1;
+        B.fillStyle = "rgba(0,0,0,.18)", B.beginPath(), B.ellipse(cx + 2, o + i + 2, 9, 4, 0, 0, t), B.fill();
+        B.fillStyle = "#4a5058", B.fillRect(cx - 2, o + 2, 4, i - 2);
+        B.fillStyle = "#e8e4da", B.fillRect(mouth > 0 ? l - 2 : l + n - 2, o - 2, 4, i + 4);
+        B.fillStyle = "#b8362e", B.fillRect(mouth > 0 ? l - 2 : l + n - 2, o + 4, 4, i - 8);
+        B.strokeStyle = "#e8662a", B.lineWidth = 3;
+        B.beginPath(), B.arc(cx + mouth * 22, cy, 11, 0, t), B.stroke();
+        B.strokeStyle = "rgba(255,255,255,.55)", B.lineWidth = 1;
+        B.beginPath(), B.arc(cx + mouth * 22, cy, 7, 0, t), B.stroke();
+        break
+      }
+      case "shopSign45": {
+        B.fillStyle = "rgba(0,0,0,.2)", f(B, l + 3, o + 4, n, i, 3), B.fill();
+        B.fillStyle = a.bg || "#8a2f2a", f(B, l, o, n, i, 3), B.fill();
+        B.strokeStyle = "rgba(255,255,255,.35)", B.lineWidth = 1.2, f(B, l + 1.5, o + 1.5, n - 3, i - 3, 2), B.stroke();
+        B.fillStyle = "#f7f3e8", B.font = "bold 13px 'Noto Sans KR',sans-serif", B.textAlign = "center", B.textBaseline = "middle";
+        B.fillText(a.text || "", l + n / 2, o + i / 2 + .5);
+        B.textAlign = "left", B.textBaseline = "alphabetic";
+        break
+      }
+      case "photoFrame46": {
+        // 강변/광장 포토 프레임 — 두 기둥 + 배너 + 바닥 촬영 마크
+        B.fillStyle = "rgba(0,0,0,.16)"; B.fillRect(l + 3, o + i - 2, n - 6, 3);
+        B.fillStyle = "#6a4a2c"; B.fillRect(l, o + 2, 5, i - 2); B.fillRect(l + n - 5, o + 2, 5, i - 2);
+        B.fillStyle = "#8a6a3a"; B.fillRect(l + 2, o + 3, 3, i - 5); B.fillRect(l + n - 5, o + 3, 3, i - 5);
+        B.fillStyle = "#2f4f6f"; B.fillRect(l, o, n, i - 2);
+        B.strokeStyle = "rgba(255,255,255,.45)"; B.lineWidth = 1; B.strokeRect(l + 1, o + 1, n - 2, i - 4);
+        B.fillStyle = "#f7f3e8"; B.font = "bold 10px 'Noto Sans KR',sans-serif"; B.textAlign = "center"; B.textBaseline = "middle";
+        B.fillText(a.text || "PHOTO", l + n / 2, o + i / 2 - 1);
+        B.textAlign = "left"; B.textBaseline = "alphabetic";
+        B.strokeStyle = "rgba(255,255,255,.22)"; B.lineWidth = 1.2;
+        B.beginPath(), B.arc(l + n / 2, o + i + 13, 10, 0, t), B.stroke();
+        B.beginPath(), B.moveTo(l + n / 2 - 13, o + i + 13), B.lineTo(l + n / 2 + 13, o + i + 13), B.stroke();
+        break
+      }
+      case "picnic46": {
+        // 피크닉 담요 + 바구니 + 접시
+        B.fillStyle = "rgba(0,0,0,.12)"; B.beginPath(), B.ellipse(l + n / 2 + 2, o + i / 2 + 3, n * .5, i * .48, 0, 0, t), B.fill();
+        B.fillStyle = "#c95a4a"; B.beginPath(), B.ellipse(l + n / 2, o + i / 2, n * .5, i * .48, 0, 0, t), B.fill();
+        B.fillStyle = "rgba(242,239,230,.75)";
+        for (let yy = o + 8; yy < o + i - 4; yy += 12) for (let xx = l + 8; xx < l + n - 4; xx += 12) B.fillRect(xx + ((yy / 12 | 0) % 2) * 6, yy, 5, 5);
+        B.fillStyle = "#8a6a3a", f(B, l + n * .65, o + i * .18, 18, 13, 3), B.fill();
+        B.strokeStyle = "#5a4024"; B.lineWidth = 1.6; B.beginPath(), B.arc(l + n * .65 + 9, o + i * .18 + 2, 9, Math.PI, t), B.stroke();
+        B.fillStyle = "#e8e2d2"; B.beginPath(), B.arc(l + n * .3, o + i * .62, 5.5, 0, t), B.fill();
+        B.fillStyle = "#d8a868"; B.beginPath(), B.arc(l + n * .3, o + i * .62, 3.2, 0, t), B.fill();
+        B.fillStyle = "#c23a30"; B.beginPath(), B.arc(l + n * .3 - 1.6, o + i * .62 - 1.2, 1.1, 0, t), B.fill();
+        break
+      }
+      case "easel46": {
+        // 이젤 + 캔버스 — 화가가 앞에서 그림
+        B.strokeStyle = "#6a4a2c"; B.lineWidth = 2.2;
+        B.beginPath(), B.moveTo(l + n * .5, o + i), B.lineTo(l + n * .28, o + i * .35), B.moveTo(l + n * .5, o + i), B.lineTo(l + n * .72, o + i * .35), B.stroke();
+        B.fillStyle = "#e8e2d2"; B.fillRect(l + 1, o, n - 2, i * .66);
+        B.strokeStyle = "#8a6a4a"; B.lineWidth = 1.4; B.strokeRect(l + 1, o, n - 2, i * .66);
+        B.fillStyle = "#7ab0d4"; B.fillRect(l + 4, o + 4, n - 8, i * .2);
+        B.fillStyle = "#6f9e4e"; B.fillRect(l + 4, o + 5 + i * .2, n - 8, i * .14);
+        B.fillStyle = "#d97fa4"; B.beginPath(), B.arc(l + n * .55, o + 5 + i * .2, 2.4, 0, t), B.fill();
+        B.fillStyle = "#f2efe6"; B.beginPath(), B.arc(l + n * .35, o + 9 + i * .28, 1.8, 0, t), B.fill();
+        break
+      }
+      case "buskerCase46": {
+        // 열린 기타 케이스 + 동전/팁 — 문구 없이 간소화(사용자 요청)
+        B.fillStyle = "rgba(0,0,0,.16)", f(B, l + 2, o + 3, n, i, 3), B.fill();
+        B.fillStyle = "#2a2420", f(B, l, o, n, i, 3), B.fill();
+        B.fillStyle = "#3a2e24", f(B, l + 2, o + 2, n - 4, i - 4, 2), B.fill();
+        B.fillStyle = "#5a4632", B.beginPath(), B.ellipse(l + n * .22, o + i / 2, 6, i * .28, 0, 0, t), B.fill();
+        for (let i2 = 0; i2 < 4; i2++) B.fillStyle = i2 % 2 ? "#ffd23c" : "#e8c24a", B.beginPath(), B.arc(l + n * .55 + i2 * 4, o + i / 2 + (i2 % 2 ? -2 : 2), 1.4, 0, t), B.fill();
+        break
+      }
+      case "plazaTable46": {
+        // 야외 카페 테이블 — 파라솔(8조각) + 테이블 + 의자 2개. 광장 둘레 인테리어.
+        const cx = l + n / 2, cy = o + i / 2,
+          col = a.col || "#c95a4a";
+        B.fillStyle = "rgba(0,0,0,.16)", B.beginPath(), B.ellipse(cx + 2, cy + 3, n * .46, i * .38, 0, 0, t), B.fill();
+        // 의자
+        B.fillStyle = "#6a4a2c", B.beginPath(), B.arc(cx - n * .34, cy + i * .18, 3.2, 0, t), B.arc(cx + n * .34, cy - i * .18, 3.2, 0, t), B.fill();
+        // 파라솔 — 교대 색 부채꼴
+        for (let k = 0; k < 8; k++) {
+          const a0 = k / 8 * t + .2, a1 = (k + 1) / 8 * t + .2;
+          B.fillStyle = k % 2 ? "rgba(245,240,230,.95)" : col;
+          B.beginPath(), B.moveTo(cx, cy), B.arc(cx, cy, n * .46, a0, a1), B.closePath(), B.fill()
+        }
+        B.strokeStyle = "rgba(255,255,255,.4)", B.lineWidth = .8;
+        for (let k = 0; k < 8; k++) {
+          const a0 = k / 8 * t + .2;
+          B.beginPath(), B.moveTo(cx, cy), B.lineTo(cx + Math.cos(a0) * n * .46, cy + Math.sin(a0) * n * .46), B.stroke()
+        }
+        B.fillStyle = "#d8d2c4", B.beginPath(), B.arc(cx, cy, n * .16, 0, t), B.fill();
+        B.strokeStyle = "#9a9488", B.lineWidth = 1, B.beginPath(), B.arc(cx, cy, n * .16, 0, t), B.stroke();
+        B.fillStyle = "#5a4632", B.beginPath(), B.arc(cx, cy, 1.6, 0, t), B.fill();
+        break
+      }
+      case "scoreboard45": {
+        B.fillStyle = "#22262c", f(B, l, o, n, i, 3), B.fill();
+        B.strokeStyle = "#6a7078", B.lineWidth = 1.5, f(B, l + 1.5, o + 1.5, n - 3, i - 3, 2), B.stroke();
+        B.fillStyle = "#ffcf4a", B.font = "bold 13px ui-monospace,monospace", B.textAlign = "center", B.textBaseline = "middle";
+        B.fillText(scoreText45(), l + n / 2, o + i / 2 + .5);
+        B.textAlign = "left", B.textBaseline = "alphabetic";
+        break
+      }
+      case "ball45": {
+        const b = a.ball45;
+        if (!b) break;
+        const cx = l + n / 2, cy = o + i / 2, z = b.z || 0;
+        B.fillStyle = "rgba(0,0,0," + (.16 + Math.min(.2, z / 900)).toFixed(3) + ")", B.beginPath(), B.ellipse(cx + 2, cy + 2, 6.5, 3, 0, 0, t), B.fill();
+        const r = "basketball" === b.kind ? 8 : "baseball" === b.kind ? 4.6 : 7;
+        B.save(), B.translate(cx, cy - z);
+        if ("basketball" === b.kind) {
+          B.fillStyle = "#d97a2a", B.beginPath(), B.arc(0, 0, r, 0, t), B.fill();
+          B.strokeStyle = "#4a2a14", B.lineWidth = 1;
+          B.beginPath(), B.arc(0, 0, r, 0, t), B.moveTo(-r, 0), B.lineTo(r, 0), B.moveTo(0, -r), B.lineTo(0, r), B.stroke();
+          B.beginPath(), B.arc(-r * .9, 0, r * 1.6, -.8, .8), B.stroke(), B.beginPath(), B.arc(r * .9, 0, r * 1.6, Math.PI - .8, Math.PI + .8), B.stroke()
+        } else if ("baseball" === b.kind) {
+          B.fillStyle = "#f0ece2", B.beginPath(), B.arc(0, 0, r, 0, t), B.fill();
+          B.strokeStyle = "#b8362e", B.lineWidth = .9;
+          B.beginPath(), B.arc(-r * 1.2, 0, r * 1.5, -.7, .7), B.stroke(), B.beginPath(), B.arc(r * 1.2, 0, r * 1.5, Math.PI - .7, Math.PI + .7), B.stroke()
+        } else {
+          B.fillStyle = "#f2f2ee", B.beginPath(), B.arc(0, 0, r, 0, t), B.fill();
+          B.fillStyle = "#2a2a30", B.beginPath(), B.arc(0, 0, r * .42, 0, t), B.fill();
+          for (let k = 0; k < 5; k++) {
+            const an = k / 5 * t + .4;
+            B.beginPath(), B.arc(Math.cos(an) * r * .7, Math.sin(an) * r * .7, r * .26, 0, t), B.fill()
+          }
+        }
+        B.restore();
+        break
+      }
+      case "puddle45": {
+        const pd = a.puddle45 || {}, cx = l + n / 2, cy = o + i / 2;
+        B.fillStyle = "rgba(26,24,20,.68)", B.beginPath(), B.ellipse(cx, cy, n * .52, i * .48, .18, 0, t), B.fill();
+        B.fillStyle = "rgba(110,140,170,.25)", B.beginPath(), B.ellipse(cx - 5, cy - 2, n * .22, i * .14, -.2, 0, t), B.fill();
+        if (pd.lit > 0) {
+          for (let k = 0; k < 6; k++) {
+            const ph = tl * 6 + k * 1.7 + (pd.seed || 0),
+              hgt = 14 + 12 * Math.abs(Math.sin(ph)),
+              fx = cx + (k - 2.5) * 9 + Math.sin(ph * 1.3) * 2;
+            B.fillStyle = k % 2 ? "rgba(255,140,30,.72)" : "rgba(255,220,90,.62)";
+            B.beginPath(), B.moveTo(fx - 5, cy + 3), B.quadraticCurveTo(fx - 2, cy - hgt * .6, fx, cy - hgt), B.quadraticCurveTo(fx + 3, cy - hgt * .5, fx + 5, cy + 3), B.closePath(), B.fill()
+          }
+        }
+        break
+      }
+      case "bobber45":
+        B.strokeStyle = "rgba(235,245,255,.25)", B.lineWidth = 1;
+        B.beginPath(), B.ellipse(l + n / 2, o + n / 2, 6, 3, 0, 0, t), B.stroke();
+        B.fillStyle = "#e8e4da", B.beginPath(), B.arc(l + n / 2, o + n / 2, 3.2, 0, t), B.fill();
+        B.fillStyle = "#c23a30", B.beginPath(), B.arc(l + n / 2, o + n / 2 - 1.2, 1.6, 0, t), B.fill();
+        break;
       case "fence":
         if (B.strokeStyle = "#7a8088", B.lineWidth = 2.4, n > i) {
           B.beginPath(), B.moveTo(l, o + i / 2), B.lineTo(l + n, o + i / 2), B.stroke();
@@ -1135,25 +1481,19 @@
 
   function En(e, a) {
     B.fillStyle = "rgba(0,0,0,.2)", B.fillRect(e.x + 7, e.y + 9, e.w, e.h), B.fillStyle = e.roofCol, B.fillRect(e.x, e.y, e.w, e.h), B.fillStyle = "rgba(255,255,255,.1)", B.fillRect(e.x + 7, e.y + 7, e.w - 14, e.h - 14), B.strokeStyle = "rgba(30,28,30,.55)", B.lineWidth = 6, B.strokeRect(e.x + 3, e.y + 3, e.w - 6, e.h - 6), B.strokeStyle = "rgba(255,255,255,.22)", B.lineWidth = 1.4, B.strokeRect(e.x + 6.5, e.y + 6.5, e.w - 13, e.h - 13);
-    let l = Math.floor(1e5 * (e.seed || .5)) + 1;
-    const o = () => (l = 16807 * l % 2147483647, l / 2147483647),
-      n = Math.min(46, .22 * e.w),
-      i = Math.min(38, .2 * e.h),
-      r = e.x + 16 + o() * (e.w - n - 32),
-      s = e.y + 16 + o() * (e.h - i - 32);
-    B.fillStyle = "#6e6a66", B.fillRect(r, s, n, i), B.fillStyle = "rgba(0,0,0,.28)", B.fillRect(r, s, n, 4), B.fillStyle = "#4a4440", B.fillRect(r + n / 2 - 5, s + i - 7, 10, 7);
-    const f = Math.max(2, Math.floor(e.w * e.h / 14e3));
-    for (let a = 0; a < f; a++) {
-      const a = e.x + 14 + o() * (e.w - 40),
-        l = e.y + 14 + o() * (e.h - 36);
-      a > r - 22 && a < r + n + 4 && l > s - 18 && l < s + i + 4 || (B.fillStyle = "#b9bbbf", B.fillRect(a, l, 20, 14), B.fillStyle = "#7d8086", B.beginPath(), B.arc(a + 6, l + 7, 4.4, 0, t), B.arc(a + 15, l + 7, 4.4, 0, t), B.fill())
+    // [v42] 옥상 통풍구/에어컨/환풍기(라디오처럼 보이던 상자) 데코를 모두 제거했다.
+    // 지붕은 이제 외곽 파라펫과 은은한 타일 결만 남는다.
+    B.strokeStyle = "rgba(255,255,255,.055)", B.lineWidth = 1;
+    const tile = 34;
+    for (let x2 = e.x + 10; x2 < e.x + e.w - 6; x2 += tile) {
+      B.beginPath(), B.moveTo(x2, e.y + 8), B.lineTo(x2, e.y + e.h - 8), B.stroke()
     }
-    if (e.w * e.h > 6e4) {
-      const a = e.x + e.w - 40,
-        l = e.y + e.h - 40;
-      B.fillStyle = "#8a8e96", B.beginPath(), B.arc(a, l, 16, 0, t), B.fill(), B.fillStyle = "#a4a8b0", B.beginPath(), B.arc(a - 3, l - 3, 10, 0, t), B.fill()
+    for (let y2 = e.y + 10; y2 < e.y + e.h - 6; y2 += tile) {
+      B.beginPath(), B.moveTo(e.x + 8, y2), B.lineTo(e.x + e.w - 8, y2), B.stroke()
     }
-    a && (B.fillStyle = "#f0d28a", B.fillRect(r + n / 2 - 3, s + i - 5, 6, 4))
+    a && (B.fillStyle = "#f0d28a", B.fillRect(e.x + e.w / 2 - 3, e.y + e.h - 7, 6, 4))
+    // [v45] 옥상 설비 — HVAC/환풍구/천창/급수탑/안테나/태양광/계단실/배관
+    roofDecor91(e, a)
   }
 
   const DP = {

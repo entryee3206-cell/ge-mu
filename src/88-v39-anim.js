@@ -99,7 +99,8 @@
   // 리드는 가까운 쪽 손잡이 양쪽 끝을, 보조대원은 가까운 쪽 사이드바를 잡는다.
   function stretcherHold39(e) {
     let pat = null,
-      near = !1;
+      near = !1,
+      citizen = !1;
     if (e.medWork && e.medWork.unit) {
       const rq = e.medWork.unit.req;
       pat = rq && rq.pat;
@@ -114,14 +115,20 @@
           pat = q;
           break
         }
-      if (!pat) return null
+      if (!pat) return null;
+      citizen = !0
     }
     const m = pat.carriedBy || e,
       an = m.fAng,
       ca = Math.cos(an),
       sa2 = Math.sin(an),
       pt = (lx, ly) => [pat.x + ca * lx - sa2 * ly, pat.y + sa2 * lx + ca * ly];
-    // 들것 중심 = 환자 위치(= 대원 앞 11px), 손잡이 막대는 뒤끝 x=-14
+    // [v40] 시민 부축 — 들것이 아니라 옆에서 어깨를 빌려준다: 환자 몸 쪽으로 두 손을 뻗는다
+    if (citizen) return {
+      l: pt(1, 5),
+      r: pt(1, -5)
+    };
+    // 들것 중심 = 환자 위치(= 대원 앞 18px), 손잡이 막대는 뒤끝 x=-14
     return near ? {
       l: pt(-4, -6.4),
       r: pt(-10, -6.4)
@@ -142,7 +149,7 @@
       // 팔 자세 — 5~11초마다 담요 위/몸 옆을 번갈아 놓는다
       at = (tl * .13 + sd * 7) % 2,
       armUp = at < 1;
-    B.save(), B.translate(p.x, p.y), B.rotate(p.seat && p.seat.h >= p.seat.w ? Math.PI / 2 : 0), B.globalAlpha = 1;
+    B.save(), B.translate(p.x, p.y), B.rotate(p.seat && p.seat.h >= p.seat.w ? Math.PI / 2 : 0), B.scale(p.cs || .68, p.cs || .68), B.globalAlpha = 1;
     // 그림자
     B.fillStyle = "rgba(0,0,0,.14)", B.beginPath(), B.ellipse(0, 1.5, 20, 10.5, 0, 0, t), B.fill();
     // 베개(머리 쪽)
@@ -172,12 +179,10 @@
     // 반대편 팔은 몸 옆에 자연스럽게
     B.strokeStyle = p.pal.uni || "#dfe7ec", B.lineWidth = 5, B.beginPath(), B.moveTo(ax0, 6.6), B.lineTo(-1.5, 7.6), B.stroke();
     B.fillStyle = p.pal.skin || "#e6b892", B.beginPath(), B.arc(-3, 7.8, 2.4, 0, t), B.fill();
-    // 머리 — 베개 위에서 천천히 돌아다닌다(눈은 감은 상태)
+    // 머리 — 베개 위에서 천천히 돌아다닌다(눈 묘사 없이 단순하게, 사용자 요청)
     B.save(), B.translate(14.6, 0), B.rotate(turn);
     B.fillStyle = p.pal.skin || "#e6b892", B.beginPath(), B.ellipse(0, 0, 6.4, 5.8, 0, 0, t), B.fill();
     B.fillStyle = p.pal.hair || "#2b2b30", B.beginPath(), B.ellipse(-3.4, 0, 4.4, 5.6, 0, .55 * Math.PI, 1.45 * Math.PI, !0), B.closePath(), B.fill(), B.beginPath(), B.ellipse(-2.6, 0, 5.4, 6, 0, .5 * Math.PI, 1.5 * Math.PI), B.fill();
-    B.strokeStyle = "rgba(40,30,26,.72)", B.lineWidth = .9, B.lineCap = "round";
-    B.beginPath(), B.moveTo(2.4, -2.6), B.lineTo(4.4, -2.2), B.moveTo(2.4, 2.6), B.lineTo(4.4, 2.2), B.stroke();
     B.restore(), B.restore()
   }
 

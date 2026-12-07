@@ -14,7 +14,14 @@
       amb: amb,
       stage: ambSt ? ambSt.stage : null,
       danger: (x, y) => zoneDanger(x, y),
-      requestMed: requestMed
+      requestMed: requestMed,
+      // [v44] 배차 진단 — 대기열 길이와 플릿 3대의 상태(차량/임무/드라이버)
+      qLen: MEDQ.length,
+      fleet: AMBF.map(u => ({
+        car: !!u.car, wrecked: !!(u.car && u.car.wrecked),
+        driver: u.car ? u.car.driver : null,
+        st: u.st ? u.st.stage : null, req: !!u.req
+      }))
     }),
     injLv: injLv,
     // [v29] 검증/디버그 노출 — 축구 경기·쓰러짐 모션·시체 목록
@@ -70,6 +77,52 @@
     Hl: Hl,
     Wo: () => Wo,
     Io: () => Io,
+    // [v41] 확장 맵 구조 검증용 — 크기·대로·블록·수계·교량·교차로·랜드마크·골목
+    // [v42] 헬스장·마트·농구장 검증용
+    gymMart: () => ({
+      gym: GYM45, mart: MART45, court: COURT45, rims: RIMS45,
+      score: score45, trainer: gymTrainer45, clerk: gymClerk45,
+      gear: Ua.gear, str: Ua.str, strDmg: Ua.strDmg, staEff: Ua.staEff,
+      balls: balls45, puddles: puddles45, fishT: Ua.fishT45,
+      starsShown: document.getElementById("stars").style.display !== "none"
+    }),
+    prompt: () => Kl(),
+    // [v43] 광장 관광객/버스커/소매치기/비둘기 검증용
+    plaza: () => ({
+      fountain: PLAZA46.fp, river: PLAZA46.river, grand: PLAZA46.gp, park: PLAZA46.park,
+      tourists: plaza46.tourists, buskers: plaza46.buskers, audiences: plaza46.audiences,
+      pickpockets: plaza46.pickpockets, sitters: plaza46.sitters, offices: plaza46.offices,
+      picnics: plaza46.picnics, kids: plaza46.kids, pigeons: plaza46.pigeons, feeder: plaza46.feeder,
+      painters: plaza46.painters, vendors: plaza46.vendors
+    }),
+    // [v45] 북서 사무동·직원·내부 소품 검증용
+    office: () => ({
+      bld: OFFICE47.bld, staff: OFFICE47.staff(),
+      desks: ft.filter(p => "officeDesk47" === p.kind).length,
+      chairs: ft.filter(p => "officeChair47" === p.kind).length,
+      meeting: ft.filter(p => "meetingTable47" === p.kind).length,
+      whiteboard: ft.filter(p => "whiteboard47" === p.kind).length,
+      printer: ft.filter(p => "printer47" === p.kind).length
+    }),
+    // [v45] 옥상 장식 배치 조회(헤드리스 검증용)
+    roofPlan: b => b ? roofPlan91(b) : null,
+    tipBusker: tipBusker46,
+    train: train45,
+    openMart: openMart45,
+    buyMart: buyMart45,
+    buildGear: buildGear45,
+    useGear: useGear45,
+    startFishing: startFishing45,
+    throwBall: throwBall45,
+    pourGas: pourGas45,
+    igniteGas: igniteGas45,
+    map: () => ({
+      w: j, h: G, roadsX: N, roadsY: $, blocksX: J, blocksY: Q,
+      river: EXP.river, riverDecor: EXP.riverDecor, overlooks: EXP.overlooks,
+      nePark: EXP.nePark, bridges: EXP.bridges, roundabouts: EXP.roundabouts,
+      plazas: EXP.plazas,
+      landmarks: EXP.landmarks, minor: EXP.minorRoads
+    }),
     // [v26] 네비 그리드 검증용 노출(읽기 전용) — 헤드리스 회귀 테스트가
     // 실제 buildNav 결과(주차 차량·가구 반영)로 연결성을 검사할 수 있게 한다
     nav: () => ({
@@ -219,11 +272,162 @@
                 for (let e = t.y + 3; e < t.y + t.h - 4; e += 13) B.fillRect(t.x, e, t.w, 7);
               else
                 for (let e = t.x + 3; e < t.x + t.w - 4; e += 13) B.fillRect(e, t.y, 7, t.h);
+          // [v41d] 강 남쪽 초지 + 북동 공원 + 굴곡 강 수변 + 다리
+          {
+            const fillPoly = (pts, col) => {
+              B.fillStyle = col, B.beginPath(), B.moveTo(pts[0][0], pts[0][1]);
+              for (let i = 1; i < pts.length; i++) B.lineTo(pts[i][0], pts[i][1]);
+              B.closePath(), B.fill();
+            };
+            // [v41d] 강 남쪽은 비운다 — 이미 깔린 도로/보도/차선 위에 초지를 덮는다.
+            if (n(0, 4205, j, G - 4205)) {
+              B.fillStyle = "#b3c095", B.fillRect(0, 4205, j, G - 4205);
+              B.fillStyle = "rgba(150,170,120,.28)";
+              for (let i = 0; i < 16; i++) {
+                const x = (i * 977 + 340) % j, y = 4380 + ((i * 613) % 1480);
+                B.beginPath(), B.ellipse(x, y, 90 + (i * 37) % 90, 46 + (i * 23) % 42, i * .6, 0, 6.2832), B.fill();
+              }
+              B.fillStyle = "rgba(90,110,70,.16)", B.fillRect(0, 4201, j, 5);
+            }
+            // [v41d] 북동 공원 — 십자 산책로 + 연못
+            if (n(EXP.nePark.x, EXP.nePark.y, EXP.nePark.w, EXP.nePark.h)) {
+              const P = EXP.nePark, pd = P.pond;
+              B.fillStyle = "#86a05e", B.beginPath(), B.ellipse(pd.x, pd.y, pd.rx + 8, pd.ry + 8, 0, 0, 6.2832), B.fill();
+              B.fillStyle = "#5a86a8", B.beginPath(), B.ellipse(pd.x, pd.y, pd.rx, pd.ry, 0, 0, 6.2832), B.fill();
+              B.strokeStyle = "rgba(255,255,255,.28)", B.lineWidth = 1.4, B.beginPath(), B.ellipse(pd.x, pd.y, pd.rx * .55, pd.ry * .55, 0, 0, 6.2832), B.stroke();
+              for (const p of P.paths) {
+                B.fillStyle = "#d6d2c6", B.fillRect(p.x, p.y, p.w, p.h);
+                B.strokeStyle = "rgba(120,115,105,.3)", B.lineWidth = 1, B.strokeRect(p.x, p.y, p.w, p.h);
+              }
+            }
+            // 강 수변(산책로 → 잔디 → 모래 → 물)
+            if (n(0, 3780, j, 440)) {
+              fillPoly(EXP.river.promenade, "#b7b1a1");
+              fillPoly(EXP.river.grass, "#7fa45e");
+              B.strokeStyle = "rgba(66,102,52,.55)", B.lineWidth = 1.1, B.beginPath();
+              for (const g of EXP.riverDecor.grassTufts) {
+                if (!n(g.x - 3, g.y - 4, 6, 8)) continue;
+                const sway = Math.sin(tl * .8 + g.ph) * 1.2;
+                B.moveTo(g.x, g.y + 2 * g.s), B.lineTo(g.x - 2 * g.s + sway, g.y - 2.2 * g.s);
+                B.moveTo(g.x, g.y + 2 * g.s), B.lineTo(g.x + sway, g.y - 3 * g.s);
+                B.moveTo(g.x, g.y + 2 * g.s), B.lineTo(g.x + 2 * g.s + sway, g.y - 2.2 * g.s);
+              }
+              B.stroke();
+              fillPoly(EXP.river.sand, "#cdbb8a");
+              for (const p of EXP.riverDecor.sandPebbles) {
+                if (!n(p.x - p.r, p.y - p.r, p.r * 2, p.r * 2)) continue;
+                B.fillStyle = p.c, B.beginPath(), B.arc(p.x, p.y, p.r, 0, 6.2832), B.fill();
+              }
+              fillPoly(EXP.river.wet, "#b9a473");
+              fillPoly(EXP.river.water, "#6fa2bf");
+              fillPoly(EXP.river.waterMid, "#4f86a8");
+              fillPoly(EXP.river.waterDeep, "#33688c");
+              // 물가 거품 + 흐르는 잔물결
+              B.strokeStyle = "rgba(225,240,245,.32)", B.lineWidth = 1.3, B.beginPath();
+              for (let i = 0; i < EXP.river.center.length; i += 3) {
+                const s = EXP.river.center[i];
+                B.moveTo(s.x - 10, s.y - s.w), B.lineTo(s.x + 10, s.y - s.w);
+                B.moveTo(s.x - 8, s.y + s.w), B.lineTo(s.x + 8, s.y + s.w);
+              }
+              B.stroke();
+              B.strokeStyle = "rgba(255,255,255,.2)", B.lineWidth = 1.2, B.beginPath();
+              for (let i = 0; i < EXP.river.center.length; i += 5) {
+                const s = EXP.river.center[i], ph = tl * .9 + i * .5, off = Math.sin(ph) * 6;
+                B.moveTo(s.x - 18, s.y - 26 + off), B.quadraticCurveTo(s.x, s.y - 31 + off, s.x + 18, s.y - 26 + off);
+                B.moveTo(s.x - 14, s.y + 23 - off), B.quadraticCurveTo(s.x, s.y + 19 - off, s.x + 14, s.y + 23 - off);
+              }
+              B.stroke();
+              for (const is of EXP.river.islands) {
+                B.fillStyle = "#cdbb8a", B.beginPath(), B.ellipse(is.x, is.y, is.rx, is.ry, 0, 0, 6.2832), B.fill();
+                B.fillStyle = "#8f7d5e", B.beginPath(), B.ellipse(is.x, is.y, is.rx * .9, is.ry * .82, 0, 0, 6.2832), B.fill();
+                B.fillStyle = "#7d9a58", B.beginPath(), B.ellipse(is.x, is.y, is.rx * .6, is.ry * .52, 0, 0, 6.2832), B.fill();
+              }
+              B.strokeStyle = "rgba(80,120,60,.75)", B.lineWidth = 1.1, B.beginPath();
+              for (const r of EXP.riverDecor.reeds) {
+                if (!n(r.x - 4, r.y - 12, 8, 14)) continue;
+                const sway = Math.sin(tl * 1.1 + r.ph) * 1.5;
+                B.moveTo(r.x, r.y), B.lineTo(r.x + sway, r.y - r.h);
+              }
+              B.stroke();
+              // 도로 끝 → 강변 광장(오버룩)
+              for (const o of EXP.overlooks) {
+                const main45 = Math.abs(o.x - 2400) < 2 && o.dir < 0;
+                if (!n(o.x - 70, o.y - 70, 140, 140)) continue;
+                const cy = o.dir < 0 ? o.y - 28 : o.y + 28, pr45 = main45 ? 58 : 44;
+                B.fillStyle = "#6e6e72", B.fillRect(o.x - 50, Math.min(o.y, cy), 100, Math.abs(cy - o.y) + 26);
+                B.fillStyle = "#b7b1a1", B.beginPath(), B.arc(o.x, o.y, pr45, 0, 6.2832), B.fill();
+                B.strokeStyle = "#8f8a7e", B.lineWidth = 2, B.beginPath(), B.arc(o.x, o.y, pr45 - 2, 0, 6.2832), B.stroke();
+                B.strokeStyle = "rgba(120,115,105,.38)", B.lineWidth = 1.2, B.beginPath(), B.arc(o.x, o.y, pr45 - 13, 0, 6.2832), B.stroke();
+                // [v44] 강변 오버룩 분수는 삭제 — 광장(분수 광장/그랜드/공원)에만 분수를 둔다.
+              }
+              // 산책로 난간 + 기둥
+              B.strokeStyle = "rgba(58,68,58,.55)", B.lineWidth = 1.6, B.beginPath();
+              for (let i = 0; i < EXP.river.center.length; i++) {
+                const s = EXP.river.center[i];
+                if (i === 0) B.moveTo(s.x, s.y - s.w - 66);
+                else B.lineTo(s.x, s.y - s.w - 66);
+              }
+              B.stroke(), B.beginPath();
+              for (let i = 0; i < EXP.river.center.length; i++) {
+                const s = EXP.river.center[i];
+                if (i === 0) B.moveTo(s.x, s.y + s.w + 66);
+                else B.lineTo(s.x, s.y + s.w + 66);
+              }
+              B.stroke();
+              B.fillStyle = "rgba(66,76,66,.62)";
+              for (let i = 0; i < EXP.river.center.length; i += 2) {
+                const s = EXP.river.center[i];
+                if (!n(s.x - 2, s.y - s.w - 70, 4, 10)) continue;
+                B.fillRect(s.x - 1.5, s.y - s.w - 70, 3, 8), B.fillRect(s.x - 1.5, s.y + s.w + 62, 3, 8);
+              }
+              for (const lp of EXP.riverDecor.lamps) {
+                if (!n(lp.x - 4, lp.y - 4, 8, 8)) continue;
+                B.fillStyle = "rgba(255,214,120,.9)", B.beginPath(), B.arc(lp.x, lp.y, 2.2, 0, 6.2832), B.fill();
+              }
+            }
+            // 가로수/강변 나무/마당 나무/대로 중앙 녹지 나무
+            for (const tr of EXP.trees) {
+              const rr = tr.r;
+              if (!n(tr.x - rr - 2, tr.y - rr - 2, rr * 2 + 4, rr * 2 + 4)) continue;
+              B.fillStyle = "rgba(0,0,0,.16)", B.beginPath(), B.ellipse(tr.x + 2, tr.y + 3, rr * .8, rr * .5, 0, 0, 6.2832), B.fill();
+              B.fillStyle = "#4a7334", B.beginPath(), B.arc(tr.x, tr.y, rr, 0, 6.2832), B.fill();
+              B.fillStyle = "#6f9e4e", B.beginPath(), B.arc(tr.x - rr * .25, tr.y - rr * .25, rr * .55, 0, 6.2832), B.fill();
+            }
+            // 다리 — 교대/교면/보도/난간/차선/등
+            for (const br of EXP.bridges) {
+              const bx = br.x - br.w / 2, y0 = br.y, bh = br.h, bw = br.w;
+              if (!n(bx - 30, y0 - 50, bw + 60, bh + 100)) continue;
+              B.fillStyle = "rgba(8,26,40,.24)", B.fillRect(bx - 10, y0 - 18, bw + 20, bh + 36);
+              B.fillStyle = "#b9b3a6", B.fillRect(bx - 14, y0 - 42, bw + 28, 34), B.fillRect(bx - 14, y0 + bh + 8, bw + 28, 34);
+              B.strokeStyle = "#8f8a7e", B.lineWidth = 2;
+              B.strokeRect(bx - 14, y0 - 42, bw + 28, 34), B.strokeRect(bx - 14, y0 + bh + 8, bw + 28, 34);
+              B.fillStyle = "#6e6e72", B.fillRect(bx, y0 - 20, bw, bh + 40);
+              B.fillStyle = "#c8c4ba", B.fillRect(bx, y0 - 20, 16, bh + 40), B.fillRect(bx + bw - 16, y0 - 20, 16, bh + 40);
+              B.fillStyle = "#9a978c", B.fillRect(bx + 15, y0 - 20, 2, bh + 40), B.fillRect(bx + bw - 17, y0 - 20, 2, bh + 40);
+              B.fillStyle = "#7c7a72", B.fillRect(bx - 2, y0 - 20, 4, bh + 40), B.fillRect(bx + bw - 2, y0 - 20, 4, bh + 40);
+              B.fillStyle = "#d8d4c8";
+              for (let yy = y0 - 14; yy < y0 + bh + 14; yy += 26) {
+                B.fillRect(bx - 1, yy, 3, 8), B.fillRect(bx + bw - 2, yy, 3, 8);
+              }
+              B.fillStyle = "rgba(242,242,236,.78)";
+              for (let yy = y0 - 6; yy < y0 + bh + 6; yy += 28) B.fillRect(br.x - 2, yy, 4, 15);
+              B.fillStyle = "rgba(255,255,255,.32)";
+              B.fillRect(bx + 34, y0 - 20, 2, bh + 40), B.fillRect(bx + bw - 36, y0 - 20, 2, bh + 40);
+              for (const yy of [y0 + 18, y0 + bh * .5, y0 + bh - 18]) {
+                B.fillStyle = "rgba(255,214,120,.9)", B.beginPath(), B.arc(bx + 8, yy, 2.4, 0, 6.2832), B.fill();
+                B.beginPath(), B.arc(bx + bw - 8, yy, 2.4, 0, 6.2832), B.fill();
+              }
+            }
+          }
           for (let t = 0; t < N.length; t++)
             for (let n = 0; n < $.length; n++) {
               const i = N[t],
                 r = $[n];
               if (i < e - 140 || i > l + 140 || r < a - 140 || r > o + 140) continue;
+              // [v41d] 강 남쪽(초지)에는 신호등을 두지 않는다.
+              if (r > 4205) continue;
+              // [v41] 원형/타원 교차로가 있는 지점은 신호등을 그리지 않는다(교통지점 다양화).
+              if (EXP.noSignals[i + "," + r]) continue;
               const s = tn(t, n, !1),
                 f = tn(t, n, !0);
               // [v30] 실제 신호등 배치 — 각 접근로의 far-side 우측 코너에 헤드 1기(총 4기),
@@ -235,30 +439,83 @@
                 y = 80;
               Wn(i + y - 6, r - _ - 16, c), Wn(i - y + 6, r + _ + 16, c), Wn(i + _ + 16, r + y - 6, h), Wn(i - _ - 16, r - y + 6, h)
             }
+          // [v41] 새 교통지점 — 원형/타원 교차로(분수·기념비·정원) + 광장.
+          {
+            const ring = (x, y, rx, ry, dash) => {
+              B.strokeStyle = dash ? "rgba(242,242,236,.75)" : "#9a978c",
+                B.lineWidth = dash ? 3 : 5;
+              if (dash) B.setLineDash([16, 14]);
+              B.beginPath(), B.ellipse(x, y, Math.max(4, rx), Math.max(4, ry), 0, 0, 6.2832), B.stroke();
+              if (dash) B.setLineDash([]);
+            };
+            const green = (x, y, rx, ry) => {
+              B.fillStyle = "#6f8f52", B.beginPath(), B.ellipse(x, y, rx, ry, 0, 0, 6.2832), B.fill();
+              B.strokeStyle = "#9a978c", B.lineWidth = 3, B.beginPath(), B.ellipse(x, y, rx, ry, 0, 0, 6.2832), B.stroke();
+            };
+            for (const rc of EXP.roundabouts) {
+              const rx = rc.rx || rc.r, ry = rc.ry || rc.r;
+              if (!n(rc.x - rx - 4, rc.y - ry - 4, rx * 2 + 8, ry * 2 + 8)) continue;
+              B.fillStyle = "#6e6e72", B.beginPath(), B.ellipse(rc.x, rc.y, rx, ry, 0, 0, 6.2832), B.fill();
+              ring(rc.x, rc.y, rx - 2, ry - 2, false);
+              ring(rc.x, rc.y, rx - 40, ry - 40, true);
+              const irx = rx * .44, iry = ry * .44;
+              green(rc.x, rc.y, irx, iry);
+              if ("monument" === rc.type) {
+                B.fillStyle = "#8d8d84", B.fillRect(rc.x - 9, rc.y - 26, 18, 40);
+                B.fillStyle = "#b8b8ae", B.fillRect(rc.x - 13, rc.y + 12, 26, 6)
+              } else if ("garden" === rc.type) {
+                B.fillStyle = "#4a7334", B.beginPath(), B.arc(rc.x, rc.y, irx * .5, 0, 6.2832), B.fill();
+                B.fillStyle = "#6f9e4e", B.beginPath(), B.arc(rc.x - 4, rc.y - 4, irx * .3, 0, 6.2832), B.fill()
+              } else {
+                B.fillStyle = "#5a86a8", B.beginPath(), B.ellipse(rc.x, rc.y, irx * .45, iry * .45, 0, 0, 6.2832), B.fill();
+                B.fillStyle = "rgba(255,255,255,.35)", B.beginPath(), B.arc(rc.x - irx * .15, rc.y - iry * .15, irx * .12, 0, 6.2832), B.fill()
+              }
+            }
+            for (const p of EXP.plazas) {
+              if (!n(p.x - p.r - 4, p.y - p.r - 4, p.r * 2 + 8, p.r * 2 + 8)) continue;
+              B.fillStyle = "#d8d4c8", B.beginPath(), B.arc(p.x, p.y, p.r, 0, 6.2832), B.fill();
+              B.strokeStyle = "#b4afa2", B.lineWidth = 3, B.beginPath(), B.arc(p.x, p.y, p.r - 4, 0, 6.2832), B.stroke();
+              // [v44] 광장 전체 석재 타일 포장 — 분수/장식보다 먼저 깔린다.
+              if ("fountain" === p.type || "grand" === p.type) drawPlazaGround46(p);
+              if ("grand" === p.type) {
+                // 큰 광장 — 동심원 포장 + 방사선 + 대형 분수 + 가로수 링
+                B.strokeStyle = "#b4afa2", B.lineWidth = 2;
+                for (const fr of [0.8, 0.56]) {
+                  B.beginPath(), B.arc(p.x, p.y, p.r * fr, 0, 6.2832), B.stroke();
+                }
+                B.strokeStyle = "rgba(120,115,105,.32)", B.lineWidth = 1.2, B.beginPath();
+                for (let i = 0; i < 12; i++) {
+                  const a = i / 12 * 6.2832;
+                  B.moveTo(p.x + Math.cos(a) * p.r * .3, p.y + Math.sin(a) * p.r * .3);
+                  B.lineTo(p.x + Math.cos(a) * p.r * .78, p.y + Math.sin(a) * p.r * .78);
+                }
+                B.stroke();
+                // [v44] 대형 계단식 분수 — 광장 대비 더 크게(사용자 요청)
+                drawFountain45(p.x, p.y, p.r * .36, 1);
+                for (let i = 0; i < 10; i++) {
+                  const a = i / 10 * 6.2832 + .3,
+                    tx = p.x + Math.cos(a) * p.r * .68, ty = p.y + Math.sin(a) * p.r * .68;
+                  B.fillStyle = "rgba(0,0,0,.14)", B.beginPath(), B.ellipse(tx + 2, ty + 3, 8, 5, 0, 0, 6.2832), B.fill();
+                  B.fillStyle = "#4a7334", B.beginPath(), B.arc(tx, ty, 8, 0, 6.2832), B.fill();
+                  B.fillStyle = "#6f9e4e", B.beginPath(), B.arc(tx - 2, ty - 2, 4.5, 0, 6.2832), B.fill()
+                }
+              } else if ("garden" === p.type) {
+                green(p.x, p.y, p.r * .6, p.r * .6);
+                B.fillStyle = "#4a7334", B.beginPath(), B.arc(p.x - 8, p.y - 4, 12, 0, 6.2832), B.fill();
+                B.fillStyle = "#6f9e4e", B.beginPath(), B.arc(p.x + 10, p.y + 6, 9, 0, 6.2832), B.fill()
+              } else {
+                // [v44] 분수 광장 — 한층 커진 계단식 분수
+                drawFountain45(p.x, p.y, p.r * .4, 0);
+              }
+            }
+            // [v43] 강변 페스티벌 전구/깃발 + 분수 주변 꽃잎
+            drawPlazaDecor46();
+          }
           // [v30] 실내 페이드 인 — 문에 가까워지거나 들어설 때 서서히 드러난다
           for (const t of it) t.enter && n(t.x, t.y, t.w, t.h) && (t.fadeK || 0) > .02 && (B.globalAlpha = t.fadeK, B.fillStyle = t.floor, B.fillRect(t.x + 2, t.y + 2, t.w - 4, t.h - 4), In(t), t.doorRect && (B.fillStyle = "#b7bcc2", B.fillRect(t.doorRect.x + 2, t.doorRect.y - 2, t.doorRect.w - 4, 14), B.fillStyle = "rgba(0,0,0,.08)", B.fillRect(t.doorRect.x + 2, t.doorRect.y + 4, t.doorRect.w - 4, 1.5)), B.globalAlpha = 1);
-          if (n(2646, 1864, 508, 392)) {
-            B.fillStyle = "#b7ab7c", B.beginPath(), B.ellipse(xt, gt, 248, 190, 0, 0, t), B.fill(), B.fillStyle = "#8a9a66", B.beginPath(), B.ellipse(xt, gt, 239, 181, 0, 0, t), B.fill(), B.fillStyle = "#5a86a8", B.beginPath(), B.ellipse(xt, gt, pt, ut, 0, 0, t), B.fill(), B.fillStyle = "rgba(24,52,82,.34)", B.beginPath(), B.ellipse(xt, gt, 142.6, 106.64, 0, 0, t), B.fill(), B.strokeStyle = "rgba(255,255,255,.3)", B.lineWidth = 1.6;
-            for (let e = 0; e < 3; e++) {
-              const a = (.3 * tl + e / 3) % 1;
-              B.globalAlpha = .45 * (1 - a), B.beginPath(), B.ellipse(xt, gt, pt * (.18 + .76 * a), ut * (.18 + .76 * a), 0, 0, t), B.stroke()
-            }
-            B.globalAlpha = 1, B.strokeStyle = "rgba(255,255,255,.25)", B.lineWidth = 2;
-            for (let t = 0; t < 3; t++) {
-              const e = 2e3 + 55 * t + 4 * Math.sin(1.2 * tl + 2 * t);
-              B.beginPath(), B.moveTo(2810 + 20 * t, e), B.quadraticCurveTo(2910 + 14 * t, e + 7, 3e3 - 24 * t, e), B.stroke()
-            }
-            for (const e of bt.pads) {
-              const a = 1.5 * Math.sin(1.1 * tl + e.ph);
-              B.fillStyle = "#4a7a48", B.beginPath(), B.ellipse(e.x + a, e.y + a, e.s, .8 * e.s, .4, .4, t), B.fill()
-            }
-            for (const t of bt.reeds) {
-              const e = 2.4 * Math.sin(1.6 * tl + t.ph);
-              B.strokeStyle = "#5e7a3a", B.lineWidth = 1.6;
-              for (let a = -1; a <= 1; a++) B.beginPath(), B.moveTo(t.x + 3 * a, t.y), B.quadraticCurveTo(t.x + 3 * a + e, t.y - 9 * t.s, t.x + 4 * a + 1.6 * e, t.y - 15 * t.s), B.stroke()
-            }
-            for (const e of bt.stones) B.fillStyle = "#8d8d84", B.beginPath(), B.ellipse(e.x, e.y, 5 * e.s, 3.6 * e.s, 0, 0, t), B.fill(), B.fillStyle = "#a5a598", B.beginPath(), B.ellipse(e.x - 1, e.y - 1, 3 * e.s, 2.2 * e.s, 0, 0, t), B.fill()
-          } {
+          // [v42] 옛 공원 연못은 북동 공원으로 이전했다(mt 좌표 변경). 이 자리에는
+          // 파워짐·종합마트·농구장이 들어서므로 연못 렌더 블록을 제거한다.
+          {
             const t = Yt;
             if (n(t.x - 40, t.y - 40, t.w + 80, t.h + 80)) {
               B.fillStyle = "#34343c", B.fillRect(t.x, t.y, t.w, t.h), B.strokeStyle = "rgba(0,0,0,.28)", B.lineWidth = 1;
@@ -312,7 +569,7 @@
           for (const n of Zt) n.x < e || n.x > l || n.y < a || n.y > o || (B.fillStyle = "rgba(30,50,20,.15)", B.beginPath(), B.ellipse(n.x + 7, n.y + 9, 1.02 * n.r, .8 * n.r, 0, 0, t), B.fill())
         }(W, I, L, D),
         function(t, e, a, l) {
-          const fk = { rug: 1, poster: 1, platform: 1, curtain: 1, hatch: 1, iwall: 1, numsign: 1, iv: 1, medbin: 1, xray: 1 };
+          const fk = { rug: 1, poster: 1, platform: 1, curtain: 1, hatch: 1, iwall: 1, numsign: 1, iv: 1, medbin: 1, xray: 1, court45: 1, puddle45: 1, ball45: 1, bobber45: 1, benchpress45: 1, treadmill45: 1, bag45: 1, dumbbell45: 1, pullup45: 1, hoop45: 1, scoreboard45: 1, gymmat45: 1, shopSign45: 1, photoFrame46: 1, picnic46: 1, easel46: 1, buskerCase46: 1, plazaTable46: 1 };
           for (const o of ft) {
             if (o.x > a || o.y > l || o.x + o.w < t || o.y + o.h < e) continue;
             // [v30] 실내 소품 페이드 — 건물 fadeK를 따른다
@@ -363,8 +620,14 @@
           // [v27b] 머리 위 체력바 제거 — 부상은 몸(출혈·절뚝거림·오혈)으로만 표현한다
           for (const t of R) !t.dead && !t.carriedBy && !t.inAmb && i(t) && ("cyclist" === t.behavior && t.downT <= 0 && Kn(t), t.downT > 0 ? Fn(t) : t.seat && t.seat.bed && t.sitting ? bedLie39(t) : ra(t), jn(t), t.flashT > 0 && va(t));
           for (const t of C) !t.dead && i(t) && ((t.downT > 0 || t.stunT > .2 ? Fn(t) : ra(t)), drawCopExtras30(t), t.downT <= 0 && "traffic" === t.role && "direct" === t.state && Vn(t), t.downT <= 0 && t.grabbing && Gn(t), t.flashT > 0 && va(t));
-          // [v27] 들것에 부축된 환자 렌더 — 대원 뒤에 스트레처+환자가 그려진다
-          for (const t of R) !t.dead && t.carriedBy && !t.inAmb && i(t) && drawStretcher(t);
+          // [v43] 광장 연출 — 카메라/플래시, 벤치 독서·스마트폰, 구경꾼 박수, 모이
+          for (const t of R) !t.dead && !t.carriedBy && !t.inAmb && i(t) && plazaDraw46(t);
+          // [v27] 들것에 실린 환자 렌더 — 구급대원이 운반할 때만 스트레처를 그린다.
+          // [v40] 시민 부축(carryHelp)은 들것 대신 옆에서 어깨를 빌려주며 걷는다 —
+          // 스트레처를 그리지 않고 환자를 부축자 옆에 세워 그린다(아래 두 번째 루프).
+          for (const t of R) !t.dead && t.carriedBy && !t.inAmb && i(t) && "medic" === t.carriedBy.behavior && drawStretcher(t);
+          // [v40] 시민 부축 환자 — 부축자 옆에서 기대어 걷는 모습으로 직접 그린다
+          for (const t of R) !t.dead && t.carriedBy && !t.inAmb && i(t) && "medic" !== t.carriedBy.behavior && ra(t);
           // [v32] 부축 대원 가시화 — 스트레처+환자가 대원 위에 덮여 '대원이 안 보이는'
           // 문제 수정: 스트레처를 그린 뒤 대원을 다시 그려 위에 세운다
           for (const t of R) !t.dead && t.carriedBy && !t.inAmb && i(t.carriedBy) && !t.carriedBy.dead && (t.carriedBy.downT > 0 || t.carriedBy.stunT > .2 ? Fn(t.carriedBy) : ra(t.carriedBy));
@@ -443,7 +706,7 @@
               for (let t = i.x + 12; t < i.x + i.w - 4; t += 13) B.moveTo(t, i.y + 3), B.lineTo(t, i.y + i.h / 2 - 3), B.moveTo(t, i.y + i.h / 2 + 3), B.lineTo(t, i.y + i.h - 3);
             else
               for (let t = i.y + 12; t < i.y + i.h - 4; t += 13) B.moveTo(i.x + 3, t), B.lineTo(i.x + i.w / 2 - 3, t), B.moveTo(i.x + i.w / 2 + 3, t), B.lineTo(i.x + i.w - 3, t);
-            B.stroke(), B.fillStyle = "rgba(30,26,24,.38)", t ? B.fillRect(i.x, i.y + i.h / 2 - 2, i.w, 4) : B.fillRect(i.x + i.w / 2 - 2, i.y, 4, i.h), B.strokeStyle = "rgba(0,0,0,.35)", B.lineWidth = 2, B.strokeRect(i.x + 1, i.y + 1, i.w - 2, i.h - 2), B.fillStyle = "#6a5a52", B.fillRect(i.x + i.w - 34, i.y + 12, 16, 12), B.fillStyle = "rgba(0,0,0,.3)", B.fillRect(i.x + i.w - 34, i.y + 12, 16, 3);
+            B.stroke(), B.fillStyle = "rgba(30,26,24,.38)", t ? B.fillRect(i.x, i.y + i.h / 2 - 2, i.w, 4) : B.fillRect(i.x + i.w / 2 - 2, i.y, 4, i.h), B.strokeStyle = "rgba(0,0,0,.35)", B.lineWidth = 2, B.strokeRect(i.x + 1, i.y + 1, i.w - 2, i.h - 2);
             const e = [];
             if (t)
               for (let t = i.x + 28; t < i.x + i.w - 30; t += 52) e.push([t, i.y + i.h / 2 - 4, 14, 8]);
@@ -451,7 +714,9 @@
               for (let t = i.y + 28; t < i.y + i.h - 30; t += 52) e.push([i.x + i.w / 2 - 4, t, 8, 14]);
             e.forEach((t, e) => {
               B.fillStyle = n && e % 2 == 0 ? "#f0d28a" : "#4a4f5a", B.fillRect(t[0], t[1], t[2], t[3])
-            }), Dn()
+            });
+            // [v45] 배경 건물 옥상 설비 — 외형 디테일(91-roof-decor.js)
+            roofDecor91(i, n), Dn()
           }
         }(W, I, L, D),
         function(e, a, l, o) {
@@ -552,7 +817,7 @@
           const a = Ua.x > Yt.x - 60;
           let l = a ? Math.max(kn(), .82) : kn();
           if (!(l <= .02)) {
-            if (wn.width === E.width && wn.height === E.height || (wn.width = E.width, wn.height = E.height), Sn.setTransform(1, 0, 0, 1, 0, 0), Sn.globalCompositeOperation = "source-over", Sn.clearRect(0, 0, wn.width, wn.height), Sn.fillStyle = "rgba(10,14,38," + l + ")", Sn.fillRect(0, 0, wn.width, wn.height), Sn.globalCompositeOperation = "destination-out", Ua.dead || Ua.veh ? Ua.veh && Pn(t, e, Ua.veh.x, Ua.veh.y, 115, .5) : Pn(t, e, Ua.x, Ua.y, 135, .62), a)
+            if (wn.width === E.width && wn.height === E.height || (wn.width = E.width, wn.height = E.height), Sn.setTransform(1, 0, 0, 1, 0, 0), Sn.globalCompositeOperation = "source-over", Sn.clearRect(0, 0, wn.width, wn.height), Sn.fillStyle = "rgba(10,14,38," + l + ")", Sn.fillRect(0, 0, wn.width, wn.height), Sn.globalCompositeOperation = "destination-out", Ua.dead || Ua.veh ? Ua.veh && Pn(t, e, Ua.veh.x, Ua.veh.y, 115, .5) : (Pn(t, e, Ua.x, Ua.y, Ua.flash45 ? 255 : 135, Ua.flash45 ? .92 : .62), Ua.flash45 && Pn(t, e, Ua.x + Math.cos(Ua.ang) * 130, Ua.y + Math.sin(Ua.ang) * 130, 165, .8)), a)
               for (const a of Jt) Pn(t, e, a.x + 90, a.y, 170, .7);
             for (const a of Gt) Pn(t, e, a.x, a.y, 165, .9);
             for (const a of it) {
@@ -641,6 +906,9 @@
           for (const cm30 of cams30) Rn.fillRect(cm30.x * e - 1.5, cm30.y * a - 1.5, 3, 3);
           Rn.fillStyle = "#c23a30";
           for (const t of C) t.dead || Rn.fillRect(t.x * e - 1.5, t.y * a - 1.5, 3, 3);
+          // [v43] 파워짐/종합마트 미니맵 마커 — 생활용품 상점을 찾기 쉽게
+          Rn.fillStyle = "#b8362e", Rn.fillRect((GYM45.x + GYM45.w / 2) * e - 2.5, (GYM45.y + GYM45.h / 2) * a - 2.5, 5, 5);
+          Rn.fillStyle = "#2a6a4a", Rn.fillRect((MART45.x + MART45.w / 2) * e - 2.5, (MART45.y + MART45.h / 2) * a - 2.5, 5, 5);
           const l = H / _n * e,
             o = z / _n * a;
           Rn.strokeStyle = "rgba(20,20,20,.4)", Rn.lineWidth = 1, Rn.strokeRect(Za.x * e - l / 2, Za.y * a - o / 2, l, o), Rn.fillStyle = "#141414", Rn.beginPath(), Rn.arc(Ua.x * e, Ua.y * a, 3, 0, t), Rn.fill(), Rn.strokeStyle = "#141414", Rn.lineWidth = 1.6, Rn.beginPath(), Rn.moveTo(Ua.x * e, Ua.y * a), Rn.lineTo(Ua.x * e + 6 * Math.cos(Ua.ang), Ua.y * a + 6 * Math.sin(Ua.ang)), Rn.stroke(), go.pend && Number.isFinite(go.pend.x) && (Rn.strokeStyle = "rgba(210,150,40," + (.45 + .4 * Math.sin(7 * tl)) + ")", Rn.lineWidth = 1.4, Rn.beginPath(), Rn.arc(go.pend.x * e, go.pend.y * a, 4.5, 0, t), Rn.stroke()), go.level > 0 && (Rn.strokeStyle = "rgba(194,58,48," + (.5 + .5 * Math.sin(6 * tl)) + ")", Rn.lineWidth = 2, Rn.strokeRect(1, 1, 198, 156))

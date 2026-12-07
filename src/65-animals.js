@@ -406,6 +406,8 @@
       fh += '<div class="icell' + (Ua.fslot === i2 ? " sel" : "") + '" data-f="' + i2 + '"><span class="in">' + FOODS[f.id].name + '</span><span class="ia">' + (f.paid ? "결제됨" : "₩" + c(f.price)) + "</span></div>"
     }) : fh = '<div style="font-size:11px;opacity:.5">음식이 없다 — 편의점·마트에서 사자</div>';
     fq.innerHTML = fh;
+    // [v42] 생활용품 섹션 — 보유한 마트 물품을 클릭해 사용
+    try { buildGear45() } catch (e45) { console.error(e45) }
     info.innerHTML = "소지금 ₩" + c(Ua.money) + (Ua.armor ? " · 방탄복 " + Math.round(Ua.armor.hp) + "%" : " · 방탄복 없음") + (Ua.drag ? " · 끌고 가는 중" : "");
     for (const cv of wq.querySelectorAll("canvas")) drawWeapIcon30(Ua.inv[+cv.parentElement.dataset.i], cv);
     for (const el2 of wq.querySelectorAll(".icell")) el2.addEventListener("click", () => { Bl(+el2.dataset.i), buildInvFull30() });

@@ -15,7 +15,8 @@
     // (하니스/프로브의 시드 재현을 흐리지 않기 위함). 이벤트별 미세 지터도 황금비로.
     void 0 === n39.rj && (n39.rj = ((n39.phase || 0) * .1591549431) % 1);
     void 0 === n39.rjK && (n39.rjK = 0);
-    return Math.max(.1, base * (.5 + 1.6 * n39.rj) * (.75 + .7 * jit39(++n39.rjK)))
+    // [v44] 반응 지연 소폭 증가(사용자 요청: 반응속도 완화) — 1.18배
+    return Math.max(.1, base * 1.18 * (.5 + 1.6 * n39.rj) * (.75 + .7 * jit39(++n39.rjK)))
   }
 
   function joinFight39(t39, x, y) {

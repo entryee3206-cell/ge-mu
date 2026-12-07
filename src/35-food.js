@@ -14,7 +14,10 @@
       bread:    { name: "식빵",       price: 2200, heal: 12, st: 6,  col: "#d8b878", edge: "#f0e2c0", w: 7, h: 6 },
       apple:    { name: "사과",       price: 1000, heal: 8,  st: 4,  col: "#c23a30", edge: "#e8a08a", w: 5, h: 5 },
       juice:    { name: "주스",       price: 2100, heal: 4,  st: 10, col: "#e8a13a", edge: "#f8dca0", w: 4, h: 7 },
-      yogurt:   { name: "요구르트",   price: 1600, heal: 5,  st: 7,  col: "#f2efe6", edge: "#d97fa4", w: 5, h: 5 }
+      yogurt:   { name: "요구르트",   price: 1600, heal: 5,  st: 7,  col: "#f2efe6", edge: "#d97fa4", w: 5, h: 5 },
+      // [v42] 낚시로 잡는 생선 — 종합마트 낚싯대로 강/연못에서 획득
+      fish:     { name: "붕어",       price: 3000, heal: 12, st: 10, col: "#7a8a6a", edge: "#d8cba0", w: 8, h: 4 },
+      trout:    { name: "송어",       price: 5200, heal: 20, st: 14, col: "#6a7a8a", edge: "#e8a0a0", w: 9, h: 4 }
     },
     foodItems = [];
   function addFood(id, x, y) {
@@ -184,6 +187,14 @@
       B.fillStyle = "#f2efe6", f(B, -W, -H + 1, 2 * W, 2 * H - 1, 2), B.fill();
       B.fillStyle = "#d97fa4", B.fillRect(-W + .8, -1.4, 2 * W - 1.6, 3.4);
       B.fillStyle = "#d8d4c8", f(B, -W + .6, -H - .6, 2 * W - 1.2, 2, .8), B.fill()
+    } else if ("fish" === id || "trout" === id) {
+      // 생선: 유선형 몸통 + 꼬리 + 등지느러미 + 눈 (낚시 보상)
+      B.fillStyle = d.col, B.beginPath(), B.ellipse(0, 0, W, H, 0, 0, 6.2832), B.fill();
+      B.fillStyle = "rgba(255,255,255,.28)", B.beginPath(), B.ellipse(-1.4, -1.2, W * .72, H * .46, 0, 0, 6.2832), B.fill();
+      B.fillStyle = d.edge, B.beginPath(), B.moveTo(W - .5, 0), B.lineTo(W + 4, -H - .5), B.lineTo(W + 4, H + .5), B.closePath(), B.fill();
+      B.beginPath(), B.moveTo(-1, -H), B.lineTo(2.2, -H - 3.2), B.lineTo(4, -H), B.closePath(), B.fill();
+      B.fillStyle = "#f4f0e6", B.beginPath(), B.arc(-W + 2.4, -.5, 1.4, 0, 6.2832), B.fill();
+      B.fillStyle = "#1a1a1a", B.beginPath(), B.arc(-W + 2.7, -.5, .7, 0, 6.2832), B.fill()
     } else {
       // 과자: 봉지 — 양끝 오므라진 크림프 + 라벨 밴드
       B.fillStyle = d.col, B.beginPath(), B.moveTo(-W - 1, -H), B.lineTo(W + 1, -H), B.lineTo(W, H), B.lineTo(-W, H), B.closePath(), B.fill();

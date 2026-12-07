@@ -1,6 +1,8 @@
 // nav-probe.js — 네비 그리드 건강 검진: 지역 파편화 + 건물 문 통로 연결성
 const { load } = require("./harness");
-const { S, G } = load();
+const { S, G, pump } = load();
+// [v45] 첫 틱에 initWorld30이 네비를 다시 계산한다(45·46·47이 추가한 건물 반영).
+pump(2);
 const nav = S.nav(), oe = nav.oe, se = nav.se, te = nav.te, ee = nav.ee, Qt = nav.Qt;
 console.log(`그리드 ${te}x${ee} (${Qt}px 셀), 벽칸 ${oe.filter(v => v).length}`);
 const sizes = new Map();

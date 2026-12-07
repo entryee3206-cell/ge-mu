@@ -189,7 +189,7 @@
           a = "block" !== t.style.display;
         return t.style.display = a ? "block" : "none", e.style.display = a ? "none" : "block", void(a && L.door())
       }
-      if ("Equal" !== t.code && "NumpadAdd" !== t.code || Ll(1.12), "Minus" !== t.code && "NumpadSubtract" !== t.code || Ll(1 / 1.12), "Digit0" !== t.code && "Numpad0" !== t.code || (Il = 1), Ya[t.code] = !0, !t.repeat && ("KeyR" === t.code && zl(), "KeyM" === t.code && Ml(L.toggleMute() ? "소리 끔" : "소리 켬"), "KeyE" === t.code && (ll = !0), "KeyF" === t.code && (Ua.veh ? (L.horn(), xo(Ua.x, Ua.y, 160, !1)) : Ua.grab ? Ua.grab.p = Math.min(1, Ua.grab.p + .075) : tryGrab30()), "KeyQ" === t.code && Ua.inv.length > 1 && Bl((Ua.slot + 1) % Ua.inv.length), t.code.startsWith("Digit"))) {
+      if ("Equal" !== t.code && "NumpadAdd" !== t.code || Ll(1.12), "Minus" !== t.code && "NumpadSubtract" !== t.code || Ll(1 / 1.12), "Digit0" !== t.code && "Numpad0" !== t.code || (Il = 1), Ya[t.code] = !0, !t.repeat && ("KeyR" === t.code && zl(), "KeyM" === t.code && Ml(L.toggleMute() ? "소리 끔" : "소리 켬"), "KeyL" === t.code && useGear45("flashlight"), "KeyE" === t.code && (ll = !0), "KeyF" === t.code && (Ua.veh ? (L.horn(), xo(Ua.x, Ua.y, 160, !1)) : Ua.grab ? Ua.grab.p = Math.min(1, Ua.grab.p + .075) : tryGrab30()), "KeyQ" === t.code && Ua.inv.length > 1 && Bl((Ua.slot + 1) % Ua.inv.length), t.code.startsWith("Digit"))) {
         const e = parseInt(t.code.slice(5), 10) - 1;
         // [v30.1] 트렁크 HUD가 열려 있으면 숫자키는 무기 선택 대신 트렁크 물건 꺼내기
         if (trunkOn30 && e >= 0 && e < trunkOn30.trunk.length) {

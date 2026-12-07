@@ -8,19 +8,30 @@
     label && (B.fillStyle = "rgba(255,255,255,.95)", B.font = "bold 9px 'Noto Sans KR',sans-serif", B.textAlign = "center", B.fillText(label, x, y + 3), B.textAlign = "left");
     B.restore()
   }
-  function drawVest30(x, y, ang, heavy) {
-    // [v30] 방탄복 오버레이 — 강화 경찰(티어2)=중장비, 주인장=표준
-    B.save(), B.translate(x, y), B.rotate(ang);
-    B.fillStyle = heavy ? "#1e232b" : "#262d38", f(B, -8.5, -8.2, 13, 16.4, 3.5), B.fill();
-    B.fillStyle = heavy ? "#161a20" : "#1d2430", f(B, 2.6, -6.8, 4.6, 13.6, 2), B.fill();
+  function drawVest30(x, y, ang, sc, heavy) {
+    // [v40] 방탄복 오버레이 — 몸통 스케일(cs)에 맞춰 축소한다. 기존엔 축소 없이(1.0배)
+    // 그려 경찰 몸(0.7배)보다 1.43배 크게 덮여 갑옷이 몸과 어긋났다(사용자 보고: 갑옷이
+    // 너무 어색하게 생겨 몸과 안 맞음). 어깨~허리를 감싸는 조끼 형태로 다시 맞췄다.
+    sc = sc || .7;
+    B.save(), B.translate(x, y), B.rotate(ang), B.scale(sc, sc);
+    // 조끼 몸판 (몸통 f(-5.1,-10.3,10.2,20.6)에 맞춤)
+    B.fillStyle = heavy ? "#1e232b" : "#262d38", f(B, -6.1, -9.6, 11.4, 18, 3.2), B.fill();
+    // 옆구리 스트랩
+    B.fillStyle = heavy ? "#161a20" : "#1d2430", f(B, 3.2, -8.4, 3.4, 15.4, 1.6), B.fill();
+    // 앞판 몰리 패널(가슴·배)
     B.fillStyle = heavy ? "#2a3140" : "#333c4a";
-    B.fillRect(3.6, -5.4, 3.2, 3), B.fillRect(3.6, -1.4, 3.2, 3), B.fillRect(3.6, 2.6, 3.2, 3);
-    heavy && (B.fillStyle = "#313948", B.fillRect(-6, -9.6, 10.5, 2.2), B.fillRect(-6, 7.4, 10.5, 2.2), B.strokeStyle = "rgba(70,82,100,.5)", B.lineWidth = .9, B.strokeRect(-8.5, -8.2, 13, 16.4));
+    B.fillRect(2.6, -6.6, 3.6, 5), B.fillRect(2.6, .8, 3.6, 5);
+    if (heavy) {
+      // 어깨 패드 + 넥가드
+      B.fillStyle = "#313948", f(B, -5.4, -11.2, 10.4, 3.4, 1.6), B.fill(), f(B, -5.4, 7.8, 10.4, 3.4, 1.6), B.fill();
+      B.strokeStyle = "rgba(70,82,100,.5)", B.lineWidth = .9, f(B, -6.1, -9.6, 11.4, 18, 3.2), B.stroke();
+    }
     B.restore()
   }
   function drawCopExtras30(c) {
     // [v30] 경찰 부가 렌더 — 티어2 방탄복, 주인장 방탄복, 차량 끌어내기 팔
-    if (2 === c.tier || "gunsmith" === c.role) drawVest30(c.x, c.y, c.ang, 2 === c.tier);
+    // [v40] 몸통과 같은 스케일(cs)·바라보는 각(tAng)으로 그려 갑옷이 몸에 딱 맞게 한다
+    if (2 === c.tier || "gunsmith" === c.role) drawVest30(c.x, c.y, isFinite(c.tAng) ? c.tAng : c.ang, c.cs || .7, 2 === c.tier);
     if (c.extractCar && !c.extractCar.wrecked) {
       const car = c.extractCar,
         dx2 = car.x - c.x, dy2 = car.y - c.y, dl = Math.hypot(dx2, dy2) || 1,
@@ -549,11 +560,9 @@
     for (const bld of it) {
       if (!bld.enter) continue;
       const inside = Ua.x > bld.x + 4 && Ua.x < bld.x + bld.w - 4 && Ua.y > bld.y + 4 && Ua.y < bld.y + bld.h - 4;
-      let tg = inside ? 1 : 0;
-      if (!inside && bld.doorRect) {
-        const d = Math.hypot(Ua.x - (bld.doorRect.x + bld.doorRect.w / 2), Ua.y - (bld.doorRect.y + bld.doorRect.h / 2));
-        d < 95 && (tg = .45)
-      }
+      // [v42] 밖에서는 건물을 완전 불투명하게 — 예전엔 문 95px 이내에서 fadeK=.45로
+      // 지붕이 반쯤 비쳐 실내가 보였다. 이제 실제로 들어갔을 때만 드러낸다.
+      const tg = inside ? 1 : 0;
       bld.fadeK = (bld.fadeK || 0) + (tg - (bld.fadeK || 0)) * i(5.5, dt)
     }
   }
@@ -638,6 +647,12 @@
   // ----- 월드 초기화(첫 틱에 1회) -----
   var v30Init = !1;
   function initWorld30() {
+    // [v42] 헬스장·마트·농구장 초기화(트레이너/점원 스폰) — 소품-건물 매핑보다 먼저.
+    try { initGymMart45() } catch (e45) { console.error(e45) }
+    // [v43] 광장 관광객·버스커·소매치기·비둘기 스폰
+    try { initPlazaLife46() } catch (e46) { console.error(e46) }
+    // [v45] 한빛 오피스 직원 스폰(착석)
+    try { OFFICE47.init() } catch (e47) { console.error(e47) }
     // 실내 소품-건물 매핑(페이드용)
     for (const bld of it) bld.enter && (bld.fadeK = 0, bld.props = []);
     for (const pp of ft)
@@ -675,7 +690,9 @@
     ow.pal.uni = "#3d332a", ow.pal.pant = "#332a22", ow.pal.hair = "#6e4a2c",
     ow.pal.gl = "#141418", ow.pal.hat = null, ow.pal.trim = "#8a2f2a",
     ow.weap = "pistol", ow.gun = "pistol", ow.speed = 120, ow.hostileT = 0;
-    buildNav();
+    // [v45] 초기 1회는 oe뿐 아니라 지역(se)도 다시 계산한다 — 40 이후 파일(45·46·47)이
+    //  추가한 건물의 실내가 첫 2.5초 동안 고립 지역으로 남던 문제 수정.
+    buildNav(), buildNavComp();
     Ml("v30 — 버스 노선·무기상점·CCTV·카재킹·제압이 추가됐다. H로 도움말!")
   }
   // ----- 메인 틱 -----
@@ -683,7 +700,7 @@
     if (!v30Init) { v30Init = !0; try { initWorld30() } catch (err30) { console.error(err30) } }
     Ua.stunT = Math.max(0, (Ua.stunT || 0) - dt);
     jackTick30(dt), grabTick30(dt), dragTick30(dt), grenadeTick30(dt);
-    extractTick30(dt), ownerTick30(dt), fadeTick30(dt);
+    extractTick30(dt), ownerTick30(dt), fadeTick30(dt), gymMartTick45(dt), plazaTick46(dt);
     camTick30(dt), busWaiterTick30(dt), trunkTick30(dt), bodyWitness30(dt);
     animalTick30(dt), payAnimTick30(dt);
     // 잭/제압 중 E 키는 게이지에 쓰인다

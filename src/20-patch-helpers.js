@@ -29,7 +29,7 @@
         t.standEsc = 0;
         t.rescueDeep = Math.min(9, 3 * ((t.standDeep || 0) + 1));
         const rc = rescueTarget36(t);
-        rc ? (dust(t.x, t.y), V28n.rescue++, t.rescue = {
+        rc ? (V28n.rescue++, t.rescue = {
           x: rc[0] * Qt + 10,
           y: rc[1] * Qt + 10,
           T: .4
@@ -111,9 +111,9 @@
     for (let t = 0; t < a.length; t += 2) a[t + 1] - a[t] > 40 && l.push([a[t], a[t + 1]]);
     return l
   }
-  X(-V, -V, 4e3, V, "concrete", {
+  X(-V, -V, j + 2 * V, V, "concrete", {
     wall: 1
-  }), X(-V, G, 4e3, V, "concrete", {
+  }), X(-V, G, j + 2 * V, V, "concrete", {
     wall: 1
   }), X(-V, 0, V, G, "concrete", {
     wall: 1
@@ -401,14 +401,21 @@
       "3,1": "food",
       "1,2": "market",
       "2,2": "school",
-      "3,2": "park"
+      "3,2": "park",
+      // [v41e] 확장 지구 — 랜드마크 광장/공원의 지면 성격
+      //   x=3800/y=3000 제거로 J/Q 인덱스가 하나씩 당겨졌다(스타디움 6→5, 공원 8→7).
+      "5,2": "plaza", // 동부 스타디움
+      "6,2": "plaza", // 시립도서관
+      "7,1": "park"   // 동북 공원
     };
   for (let t = 0; t < J.length; t++)
     for (let e = 0; e < Q.length; e++) yt[t + "," + e] = dt[t + "," + e] || "strip";
-  const xt = 2900,
-    gt = 2060,
-    pt = 230,
-    ut = 172,
+  // [v42] 작은 공원 연못 → 북동 공원 연못으로 이전. 원위치에는 헬스장·마트·농구장을 지었다.
+  // 낚시꾼 NPC도 이 좌표를 따라 북동 공원으로 옮겨간다(ue 배열이 pt/ut 기반).
+  const xt = 6760,
+    gt = 760,
+    pt = 105,
+    ut = 62,
     bt = {
       reeds: [],
       stones: [],

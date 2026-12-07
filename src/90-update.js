@@ -210,6 +210,29 @@
         }
       e.fillStyle = "#8f8d86";
       for (const t of tt) e.fillRect(t.x * a, t.y * l, Math.max(1, t.w * a), Math.max(1, t.h * l));
+      // [v41d] 강 남쪽은 초지 — 미니맵에서도 도로/건물을 덮는다.
+      e.fillStyle = "#b3c095", e.fillRect(0, 4205 * l, 200, Math.max(1, 158 - 4205 * l));
+      // [v41] 미니맵 — 굴곡 강·수변·다리·새 교통지점
+      {
+        const poly = (pts, col) => {
+          e.fillStyle = col, e.beginPath(), e.moveTo(pts[0][0] * a, pts[0][1] * l);
+          for (let i = 1; i < pts.length; i++) e.lineTo(pts[i][0] * a, pts[i][1] * l);
+          e.closePath(), e.fill();
+        };
+        poly(EXP.river.grass, "#7fa45a");
+        poly(EXP.river.sand, "#cbb98a");
+        poly(EXP.river.water, "#4a7a9a");
+        e.fillStyle = "#8f8d86";
+        for (const br of EXP.bridges) e.fillRect((br.x - br.w / 2) * a, br.y * l, br.w * a, Math.max(1, br.h * l));
+        for (const rc of EXP.roundabouts) {
+          const rx = rc.rx || rc.r, ry = rc.ry || rc.r;
+          e.fillStyle = "#6e6e72", e.beginPath(), e.ellipse(rc.x * a, rc.y * l, Math.max(1.2, rx * a), Math.max(1.2, ry * l), 0, 0, 6.2832), e.fill();
+          e.fillStyle = "#6f8f52", e.beginPath(), e.ellipse(rc.x * a, rc.y * l, Math.max(.8, rx * .44 * a), Math.max(.8, ry * .44 * l), 0, 0, 6.2832), e.fill()
+        }
+        for (const p of EXP.plazas) {
+          e.fillStyle = "#d8d4c8", e.beginPath(), e.arc(p.x * a, p.y * l, Math.max(.8, p.r * a), 0, 6.2832), e.fill();
+        }
+      }
       e.fillStyle = "#5a86a8", e.beginPath(), e.ellipse(xt * a, gt * l, pt * a, ut * l, 0, 0, t), e.fill();
       for (const t of it) e.fillStyle = "police" === t.type ? "#3a5a9a" : "hospital" === t.type ? "#e4e8ea" : "bank" === t.type ? "#b09a4a" : t.enter ? "#6f6d78" : "#aca69a", e.fillRect(t.x * a, t.y * l, Math.max(1.4, t.w * a), Math.max(1.4, t.h * l)), t.enter && (e.strokeStyle = "rgba(0,0,0,.55)", e.lineWidth = .6, e.strokeRect(t.x * a, t.y * l, Math.max(1.4, t.w * a), Math.max(1.4, t.h * l)))
     }();
@@ -254,7 +277,7 @@
         }
         let s = Math.atan2(Xa.wy - Ua.y, Xa.wx - Ua.x);
         // [v21] 조준 기능(우클릭/Z) 폐지 — 화면은 항상 마우스를 따라 바라본다
-        if (Ua.kbAim = !1, Ua.kbPrev = !1, Ua.ang += r(Ua.ang, s) * i(34, t), Ua.sinceShot += 0, Ua.guard = !!((Xa.rdown || Ya.KeyZ) && "fists" === El() && !Ua.dead && !Ua.sitting && Ua.robT < 0 && Ua.punchT < 0 && Ua.taserT <= 0 && Ua.drawT >= 1 && (void 0 === Ua.holT || Ua.holT < 0) && Ua.reload < 0 && Ua.st > 4), Ua.guard && (Ua.st = Math.max(0, Ua.st - 5 * t)), // [v21] 총을 들고(뽑아 놓고) 있으면 그것이 곧 조준 자세 — 총구 방향이 조준선
+        if (Ua.kbAim = !1, Ua.kbPrev = !1, Ua.ang += r(Ua.ang, s) * i(34, t), Ua.sinceShot += 0, Ua.guard = !!((Xa.rdown || Ya.KeyZ) && "fists" === El() && !Ua.dead && !Ua.sitting && Ua.robT < 0 && Ua.punchT < 0 && Ua.taserT <= 0 && Ua.drawT >= 1 && (void 0 === Ua.holT || Ua.holT < 0) && Ua.reload < 0 && Ua.st > 4), Ua.guard && (Ua.st = Math.max(0, Ua.st - 5 / (Ua.staEff || 1) * t)), // [v21] 총을 들고(뽑아 놓고) 있으면 그것이 곧 조준 자세 — 총구 방향이 조준선
             Ua.aiming = "gun" === (_a[El()] || {}).kind && !Ua.dead && !Ua.sitting && Ua.robT < 0 && Ua.drawT >= 1 && (void 0 === Ua.holT || Ua.holT < 0) && Ua.reload < 0 && Ua.punchT < 0 && Ua.swingT < 0 && Ua.taserT <= 0, Ua.aiming && function() {
             if (!Ua.aiming || Ua.dead) return !1;
             const t = Hl();
@@ -314,15 +337,16 @@
         }
         const b = ((Ya.ShiftLeft || Ya.ShiftRight) || MB.id >= 0 && Math.hypot(MB.mx, MB.my) > .96) && p && !mt(Ua.x, Ua.y, -2);
         let m = !1;
-        (Ua.sitting || Ua.robT >= 0) && (y = d = 0), b && !Ua.exhaust && Ua.st > 0 ? (m = !0, Ua.st -= 22 * t, Ua.st <= 0 && (Ua.st = 0, Ua.exhaust = !0)) : (Ua.st = Math.min(100, Ua.st + (Ua.sitting ? 30 : p ? 13 : 22) * t), Ua.exhaust && Ua.st > 28 && (Ua.exhaust = !1));
+        (Ua.sitting || Ua.robT >= 0) && (y = d = 0), b && !Ua.exhaust && Ua.st > 0 ? (m = !0, Ua.st -= 22 / (Ua.staEff || 1) * t, Ua.st <= 0 && (Ua.st = 0, Ua.exhaust = !0)) : (Ua.st = Math.min(100, Ua.st + (Ua.sitting ? 30 : p ? 13 : 22) * t), Ua.exhaust && Ua.st > 28 && (Ua.exhaust = !1));
         const v = mt(Ua.x, Ua.y, -2);
         // [v27] 플레이어 부상 — 출혈 데칼 + 저체력 이동 감속/절뚝거림
         woundTick(Ua, t);
         scentTick30(t);
         Ua.swim = v;
         const M = C.reduce((t, e) => t + (e.grabbing && !e.dead ? 1 : 0), 0),
-          k = (m ? 212 : 150) * (1 - .22 * Math.min(1, Ua.rec)) * (Ua.reload >= 0 ? .88 : 1) * (v ? .4 : 1) * (Ua.guard ? .58 : 1) * (Ua.aiming ? .62 : 1) * (Ua.taserT > 0 ? .15 : 1) * (M > 0 ? .42 : 1) * (Ua._im || 1) * (Ua.stunT > 0 ? .12 : 1) * (Ua.jack ? 0 : 1) * (Ua.grab ? .55 : 1) * (Ua.drag ? .6 : 1),
+          k = (m ? 212 : 150) * (1 - .22 * Math.min(1, Ua.rec)) * (Ua.reload >= 0 ? .88 : 1) * (v ? .4 : 1) * (Ua.guard ? .58 : 1) * (Ua.aiming ? .62 : 1) * (Ua.taserT > 0 ? .15 : 1) * (M > 0 ? .42 : 1) * (Ua._im || 1) * (Ua.stunT > 0 ? .12 : 1) * (Ua.jack ? 0 : 1) * (Ua.grab ? .55 : 1) * (Ua.drag ? .6 : 1) * (Ua.gear && Ua.gear.sneakers ? 1.16 : 1),
           w = i(p ? 13 : 11, t);
+        const _px = Ua.x, _py = Ua.y;
         Ua.vx += (y * k - Ua.vx) * w, Ua.vy += (d * k - Ua.vy) * w, Ua.x += Ua.vx * t, Ua.y += Ua.vy * t, ha(Ua, 13 * $a, 0), Ua.swim && (Ua.vx *= Math.exp(-1.8 * t), Ua.vy *= Math.exp(-1.8 * t), Math.hypot(Ua.vx, Ua.vy) > 30 && (Math.random() < 6 * t && ba(Ua.x, Ua.y, "rgba(235,245,255,.55)", 2, 13, .6), Math.random() < 10 * t && T.push({
           x: Ua.x + e(-6, 6),
           y: Ua.y + e(-6, 6),
@@ -331,7 +355,10 @@
           life: .5,
           max: .5
         })));
-        const S = Math.hypot(Ua.vx, Ua.vy);
+        // [v44] 플레이어 제자리걸음 방지 — 실제 이동량 기준 애니메이션/발소리
+        const _mvNow = Math.min(420, Math.hypot(Ua.x - _px, Ua.y - _py) / (t > 1e-4 ? t : 1e-4));
+        Ua.mvSpd = void 0 === Ua.mvSpd ? _mvNow : Ua.mvSpd + (_mvNow - Ua.mvSpd) * Math.min(1, 14 * t);
+        const S = void 0 !== Ua.mvSpd ? Ua.mvSpd : Math.hypot(Ua.vx, Ua.vy);
         Ua.phase += S * t * (m ? .056 : .048) * (Ua._im && Ua._im < 1 ? .74 : 1);
         const P = Math.floor(Ua.phase / Math.PI);
         if (P !== Ua.stepIdx && (Ua.stepIdx = P, S > 70 && !Ua.swim && L.step(l(S / 272, .2, 1) * (m ? .5 : .35))), Ua.sitting && g) {
@@ -495,6 +522,14 @@
                 rp30 && !rp30.dead && ("cop" === rp30.kind ? (rp30.held30 = !1, rp30.downT = 0, rp30.state = "engage", rp30.atrocity = Math.max(rp30.atrocity || 0, 1), rp30.gunViol = Math.max(rp30.gunViol || 0, .6), rp30.reactT = Math.max(rp30.reactT || 0, .08)) : (rp30.held30 = !1, rp30.downT = 0, rp30.brave && Math.random() < .4 ? rp30.state = "brawl" : (rp30.state = "flee", rp30.threatByP = !0, rp30.reportT = Math.min(void 0 === rp30.reportT ? 99 : e(1, 2.5)), rp30.reported = !1)), Ml("놓아주었다"))
               }
               else if ("pet" === t.type) petCat30(t.v);
+              else if ("shopMart45" === t.type) openMart45();
+              else if ("train45" === t.type) train45(t.eq);
+              else if ("fish45" === t.type) startFishing45();
+              else if ("ignite45" === t.type) igniteGas45();
+              else if ("refuel45" === t.type) refuelCar45(t.car);
+              else if ("pickBall45" === t.type) pickupBall45(t.b);
+              else if ("shoot45" === t.type) throwBall45(Ua.holdBall45);
+              else if ("tip46" === t.type) tipBusker46(t.p);
               else if ("rob" === t.type) shopRob();
               else if ("talk" === t.type) Ml("(말 걸기 기능은 현재 꺼져 있다)");
               else if ("vault" === t.type) xn = !0, al = !0, gn = "", un.classList.remove("err"), un.textContent = " ", pn.classList.add("on"), L.door();
@@ -521,6 +556,8 @@
           // [v30.3] 붙잡혀 함께 이동 중인 사람 — 자체 AI를 멈춘다(위치·방향은 dragTick30이 유지)
           if (f.held30) { f.vx *= .8, f.vy *= .8, f.state = "stun", f.downT = 0; continue }
           if (f.bubbleT -= o, f.cool = Math.max(0, f.cool - o), f.repCd = Math.max(0, (f.repCd || 0) - o), // [v26] 신고 재진입 쿨다운 감소
+          // [v44] 119 신고 연출 타이머 — 중상자 주변 시민이 잠시 휴대폰을 꺼내 신고한다
+          f.medCallT = Math.max(0, (f.medCallT || 0) - o), f.medCallCd = Math.max(0, (f.medCallCd || 0) - o),
           // [v26] 신고 트리거 게이팅 — 기존엔 상황 종료·진정 유예와 무관하게 threatByP 시민이
           // reportT만 지나면 무조건 reporting 상태로 들었다. 상황이 끝난 뒤(수배 0·tipT 0)
           // 보고가 완료되면 Do()가 tipT=14를 다시 켜 상황이 스스로 재점화됐고,
@@ -543,11 +580,12 @@
           if ("medic" === f.behavior && f.medWork && f.downT <= 0 && (f.talkT || 0) <= 0 && "flee" !== f.state && "stun" !== f.state && "reporting" !== f.state) medTick(f, o);
           // [v29] 재접촉 공포 — 도주가 끝나 배회로 돌아온 시민도 무장 플레이어/고수위 수배범을
           // 다시 보면 도주한다('탈출 후 눈 마주치면 가만히 서 있던' 현상 수정). 0.5s 스태거.
-          if (f.seeT = (void 0 === f.seeT ? e(0, .5) : f.seeT) - o, f.seeT <= 0 && !Ua.dead && !Ua.veh && (f.seeT = e(.45, .75), (an.has(f.state) || "service" === f.state) && (Lo() || go.level >= 2.5) && "staff" !== f.behavior && "guard" !== f.behavior && !("medic" === f.behavior && f.medWork))) {
+          if (f.seeT = (void 0 === f.seeT ? e(0, .5) : f.seeT) - o, f.seeT <= 0 && !Ua.dead && !Ua.veh && (f.seeT = e(.6, .95), (an.has(f.state) || "service" === f.state) && (Lo() || go.level >= 2.5) && "staff" !== f.behavior && "guard" !== f.behavior && !("medic" === f.behavior && f.medWork))) {
             const sd2 = Math.hypot(Ua.x - f.x, Ua.y - f.y);
             sd2 < 400 && (go.level >= 2.5 || sd2 < 330) && canSee(f, Ua.x, Ua.y, { dist: 400, fov: 1.7, close: 70 }) && (Ql(f, Ua.x, Ua.y, "flee", e(.4, .9), !0), Math.random() < .4 && Ea(f, ["총, 총이다!", "꺼져! 살려줘!", "저기 저 사람!"][a(0, 2)], "#f2f2ee"))
           }
-          const h = "jogger" === f.behavior ? 128 : "skater" === f.behavior ? 138 : "cyclist" === f.behavior ? 172 : "phone" === f.behavior ? 48 : "drunk" === f.behavior ? 58 : f.speed;
+          // [v44] 시민 이동속도 소폭 하향(사용자 요청: 과속 완화) — 기본 배회/도주 12% 감속.
+          const h = "jogger" === f.behavior ? 116 : "skater" === f.behavior ? 124 : "cyclist" === f.behavior ? 154 : "phone" === f.behavior ? 44 : "drunk" === f.behavior ? 52 : f.speed * .88;
           switch (f.state) {
             case "wander":
               // [v27] 임무 중인 구급대원은 자율 배회하지 않는다 — 이동은 medTick(임무)이 전담
@@ -702,7 +740,7 @@
               }
               // [r9] 도주 지점에 도착했는데 위협이 250px 안에 있으면 멈추지 않고 재도주 —
               // 문 앞·구석에서 서성이며 비비던 현상 제거
-              if (lo(f, f.tx, f.ty, f.fleeSpd || 150, o, .12) || f.fleeT <= 0)
+              if (lo(f, f.tx, f.ty, (f.fleeSpd || 150) * .88, o, .12) || f.fleeT <= 0)
                 // [v29] 도주 종료 후에도 위협이 가까우면 22%는 숨 돌리느라 얼어붙는다
                 t < 250 && f.fleeT > 0 ? (f.refleeT = 0, f.fleeT = Math.max(f.fleeT, 2)) : t < 300 && Math.random() < .22 ? (f.state = "freeze", f.freezeT = e(1, 2.2), f.path = null) : (f.state = "wander", Vl(f));
               break
@@ -918,8 +956,13 @@
               }
               const dp9 = doorPts(Ct),
                 tgt9 = dp9 ? dp9.i : { x: Ct.x + Ct.w / 2, y: Ct.y + Ct.h / 2 };
-              // 환자 동기화(들것 렌더는 drawStretcher가 처리)
-              q1.x = f.x + Math.cos(f.fAng) * 11, q1.y = f.y + Math.sin(f.fAng) * 11;
+              // [v40] 시민 부축 — 들것 대신 옆에서 어깨를 빌려주며 나란히 걷는다.
+              // 환자를 부축자 옆(수직 오프셋)에 붙여 세우고 같은 방향으로 걷게 한다.
+              // 부축자 쪽으로 살짝 기대는 자세(tAng 기울임)로 '기대어 걷는' 실루엣을 만든다.
+              const side40 = f.supportSide || (f.supportSide = Math.random() < .5 ? 1 : -1),
+                pa40 = f.fAng + Math.PI / 2 * side40;
+              q1.x = f.x + Math.cos(pa40) * 12 + Math.cos(f.fAng) * 1, q1.y = f.y + Math.sin(pa40) * 12 + Math.sin(f.fAng) * 1;
+              q1.fAng = f.fAng, q1.ang = f.fAng, q1.tAng = f.fAng + .22 * side40, q1._im = q1._im || 1, q1.mvSpd = 0;
               const inHosp = buildingAt(f.x, f.y) === Ct;
               if (inHosp || Math.hypot(tgt9.x - f.x, tgt9.y - f.y) < 60) {
                 q1.carriedBy = null, q1.stabilized = !0, q1.hp = Math.max(q1.hp, q1.maxHp * .5), q1.bleedT = void 0, q1._im = 1, q1.limpP = 0;
@@ -1187,7 +1230,7 @@
                 // 듣고 추적에 합류한다('한 명만 아는' 문제 해소). 마지막 목격 '당시의' 속도도 공유.
                 const isHelp30 = "respond" === t.state || "hunt" === t.state || "arrest" === t.state
                   || "patrol" === t.state && go.level > 0 && s(t.x, t.y, Ua.x, Ua.y) < 81e4;
-                isHelp30 && (t.lx = Ua.x + 1.3 * Ua.vx + e(-70, 70), t.ly = Ua.y + 1.3 * Ua.vy + e(-70, 70), t.lvx = Ua.vx, t.lvy = Ua.vy, t.trailT = tl, t.tx = t.lx, t.ty = t.ly, t.path = null, "patrol" === t.state && (t.state = "hunt"))
+                isHelp30 && (t.lx = Ua.x + 1.3 * Ua.vx + e(-70, 70), t.ly = Ua.y + 1.3 * Ua.vy + e(-70, 70), pb30 && pb30.enter && ([t.lx, t.ly] = clampBld40(t.lx, t.ly, pb30)), t.lvx = Ua.vx, t.lvy = Ua.vy, t.trailT = tl, t.tx = t.lx, t.ty = t.ly, t.path = null, "patrol" === t.state && (t.state = "hunt"))
               }
             }
           } else {
@@ -1196,7 +1239,7 @@
             // 추적에 반영하고, 총성 방향으로 고개를 돌려 다음 프레임 시야 게이트(d)가
             // 열리게 한다. 벽 하나 너머 총격에 경찰 전원이 무지각이던 인지 공백 제거.
             if (hot30 && h < 480 && (go.level > 0 || go.tipT > 0)) {
-              c.lx = Ua.x + e(-46, 46), c.ly = Ua.y + e(-46, 46), c.lvx = Ua.vx, c.lvy = Ua.vy;
+              c.lx = Ua.x + e(-46, 46), c.ly = Ua.y + e(-46, 46), pb30 && pb30.enter && ([c.lx, c.ly] = clampBld40(c.lx, c.ly, pb30)), c.lvx = Ua.vx, c.lvy = Ua.vy;
               c.ang += r(c.ang, y) * i(5, t);
               if ("patrol" === c.state || "respond" === c.state || "hunt" === c.state) c.tx = c.lx, c.ty = c.ly;
             }
@@ -1225,7 +1268,7 @@
                   // 보고: 갑자기 체포)은 경계(engage holdFire)로 만족한다. 주의: tipT는
                   // '신고 접수 → 출동 중' 신호일 뿐이고 위협 신고(.12/6초)로도 켜지므로
                   // 체포 권한 판정에 쓰면 안 된다(바로 직전 실패 원인).
-                  go.level < 1 ? (c.state = "engage", c.burstCool = Math.min(c.burstCool, .15), tl - Po > 3.4 && (Po = tl)) : (tl - bo > 4 && (bo = tl), c.state = "arrest");
+                  g > 0 && go.level < 1 ? (c.state = "engage", c.burstCool = Math.min(c.burstCool, .15), tl - Po > 3.4 && (Po = tl)) : (tl - bo > 4 && (bo = tl), c.state = "arrest");
                 else {
                   c.state = "patrol";
                   const t = We();
@@ -1240,9 +1283,15 @@
               // (계측: 1100px에 96웨이포인트) 실효 속도가 스펙의 30%까지 떨어졌다.
               // [v34] 2성↑ 스프린트 1.2→1.35 — 우회 경로 감안 도착 시간 단축
               (() => {
-                const sp = c.speed * (go.level >= 4 ? 1.5 : go.level >= 2 ? 1.35 : 1),
+                const sp = c.speed * (go.level >= 4 ? 1.28 : go.level >= 2 ? 1.18 : 1),
                   tb2 = buildingAt(c.tx, c.ty);
                 let arr;
+                // [v40] 문 진입 대기열 — 내 차례가 아니면 문 밖 링에서 대기(벽 비빔·정체 완화)
+                const mq40 = doorQueue40(c, t);
+                if (mq40) {
+                  loTo(c, mq40.x, mq40.y, .8 * sp, t);
+                  return
+                }
                 if (tb2 && tb2.enter && tb2.doorObj && tb2 !== buildingAt(c.x, c.y)) {
                   const dp2 = doorPts(tb2).o;
                   arr = gaW(c.x, c.y, dp2.x, dp2.y) && Math.hypot(c.x - dp2.x, c.y - dp2.y) > 130 ? ao(c, dp2.x, dp2.y, sp, t) : loTo(c, c.tx, c.ty, sp, t)
@@ -1253,6 +1302,19 @@
             case "engage": {
               if (Ua.dead) {
                 c.state = "hunt";
+                break
+              }
+              // [v40] 무장 없는 경찰은 교전 자세(조준·원돌기)를 취하지 않는다 — 기존엔 별이
+              // 낮아 주먹(force 0)인 경찰도 engage로 들어가 팔을 앞으로 뻗은 채 플레이어 주변을
+              // 배회해 '맨주먹으로 총을 겨눈 것처럼' 보였다(사용자 보고). 무장이 없으면
+              // 체포 접근(다가가 제압)으로 전환한다.
+              if (0 === g) {
+                if (go.level > 0 || go.tipT > 0) c.state = "arrest", c.standoffT = 0;
+                else {
+                  c.state = "patrol";
+                  const t40 = We();
+                  c.tx = t40.x, c.ty = t40.y
+                }
                 break
               }
               const atro = (c.gunViol || 0) >= .8,
@@ -1298,9 +1360,14 @@
               // [v30.2] 겨눗당한 경찰 수만큼 반응 시간 단축 — 플레이어가 여러 경찰을 겨눠도
               // 한 명씩 순차적으로 늦게 반응하던 것을 즉시 일제 대응으로
               tl !== aimCnt30.t && (aimCnt30.t = tl, aimCnt30.n = 0), o && aimCnt30.n++;
-              freshAim && (h > 340 || Math.random() < .45 ? c.reactT = e(.04, .09) : c.reactT = Math.max(.03, (2 === c.tier ? e(.08, .13) : e(.1, .2)) - Math.min(.07, .015 * (aimCnt30.n - 1)))), c.lastAimAt = o,
+              // [v40] 겨눔 반응 자연화 — 기존엔 다수가 겨눗당하면 반응이 0.04초까지 압축돼
+              // 경찰 전원이 같은 프레임에 일제히 발포했다(사용자 보고: "전부 같은 모션으로
+              // 한꺼번에 총을 쏴버린다"). 경찰별 반사신경(reflexJ)으로 반응 시점을 크게
+              // 흩뿌려(0.04~0.3초) 순차적으로 대응하게 한다. 정예(티어2)는 조금 빠르다.
+              void 0 === c.reflexJ && (c.reflexJ = e(.7, 2.4));
+              freshAim && (c.reactT = e(.05, .1) * (2 === c.tier ? .7 : 1) * c.reflexJ), c.lastAimAt = o,
               // [v21] 플레이어가 실제로 발포 중이면 사격 대응 지연을 거의 남기지 않는다
-              Ua.sinceShot < 5 && x && (c.reactT = Math.min(c.reactT, .08));
+              Ua.sinceShot < 5 && x && (c.reactT = Math.min(c.reactT, e(.05, .12) * c.reflexJ));
               // 무력 사용 사다리 — holdFire(사격 보류)는 '경고 자세'이며 다음 중 하나라도
               // 충족되면 개화한다: (1) 중범죄(수배 2.5성↑, 경찰 조준·폭행 기록) (2) 총기 난동 목격 기억
               // (3) 플레이어가 경찰을 조준 — 반응 시간이 지났으면 거리·체포 단계와 무관하게 정당 방위 사격.
@@ -1377,7 +1444,9 @@
                 // 선호 거리 오프셋이 문 밖에 걸려 경찰이 문 앞에서 호버링·원돌기만 했다
                 // ('들어간 걸 봤는데도 안 들어감'의 구조적 뿌리). loTo의 문 앞→안쪽 2단
                 // 동선이 진입을 보장하고, 같은 공간이 되는 순간 본래 교전 독트린이 재개된다.
-                mvA(c, Ua.x, Ua.y, .95 * c.speed, t), c.ang += r(c.ang, y) * i(10, t)
+                // [v40] 진입 대기열 — 여러 경찰이 한 문으로 몰릴 때 차례를 기다린다
+                const mqE40 = doorQueue40(c, t, Ua.x, Ua.y);
+                mqE40 ? (mvA(c, mqE40.x, mqE40.y, .8 * c.speed, t), c.ang += r(c.ang, y) * i(10, t)) : (mvA(c, Ua.x, Ua.y, .95 * c.speed, t), c.ang += r(c.ang, y) * i(10, t))
               } else if (cross30 && c.holdFire) {
                 // [v31] 경고 자세 압축 — 사격 보류 중엔 문 바깥 접근점까지 접근해 대치한다.
                 // (기존엔 선호 거리 유지 분기가 문에서 수백 px 떨어진 자세를 유지시켰다)
@@ -1439,14 +1508,19 @@
               // [v17] 사격 규율: 반응 시간 경과 + 개화(holdFire 해제) 상태에서만 발사.
               // holdFire 판정에 정당 방위(조준 반격)·중범죄·총기 난동 기억이 모두 반영되어 있다.
               // 예측 지점까지 탄로가 막히면 발사하지 않고 측면 이동으로 각도를 연다.
-              const mayFire = c.reactT <= 0 && !c.holdFire;
+              // [v40] 무장 게이트 — 실제로 총을 뽑아 든(weap === gun, 홀스터/드로우 완료) 경찰만
+              // 발사한다. 기존엔 주먹 상태(무장 미완)인 경찰도 burst가 돌면 총을 쏴
+              // '총을 들지 않았는데 총을 쏜다'로 보였다. 조준도 매 프레임 목표로 재정렬한다.
+              const gunReady = c.weap === c.gun && c.holT < 0 && c.drawT >= 1,
+                mayFire = c.reactT <= 0 && !c.holdFire && gunReady;
+              mayFire && (c.ang += r(c.ang, y) * i(22, t));
               if (!mayFire) c.burst = 0;
               else if (c.burst > 0) {
                 c.burstCool -= t;
                 const a = Math.abs(r(c.ang, y));
-                // [v31] 조준 여유 확대 .55→.72rad — 반응·개화가 모두 끝났는데 '각도 정렬'
-                // 하나로 수십 프레임씩 지연되던 마지막 병목 제거
-                if (c.burstCool <= 0 && h < 620 && a < .72 && canSee(c, Ua.x, Ua.y, {
+                // [v40] 발사 각도 정렬 — 조준선이 목표를 향할 때만 발사한다(이상한 곳을 보며
+                // 사격하던 문제 제거). 총구(c.ang)는 발사 직전 실제 탄도각으로 맞춘다.
+                if (c.burstCool <= 0 && h < 620 && a < .42 && canSee(c, Ua.x, Ua.y, {
                   dist: 620,
                   thruDoor: !0
                 })) {
@@ -1467,7 +1541,7 @@
                     }
                   } else {
                     const a = Math.atan2(a1 - c.y, a0 - c.x) + e(-.04, .04);
-                    zo(c.x, c.y, a, h) ? c.burstCool = .15 : (ua("cop", c.gun, c.x, c.y, a, 6, .42), c.burst--, c.burstCool = .12, c.rec = Math.min(1, c.rec + .45), 0 === c.burst && xg(c.x, c.y, 540), c.kick += e(-.05, .05))
+                    zo(c.x, c.y, a, h) ? c.burstCool = .15 : (ua("cop", c.weap, c.x, c.y, a, 6, .42), c.burst--, c.burstCool = .12, c.rec = Math.min(1, c.rec + .45), 0 === c.burst && xg(c.x, c.y, 540), c.kick += e(-.05, .05))
                   }
                 }
               } else c.burstCool -= t, c.burstCool <= 0 && (c.burst = "smg" === c.gun ? 5 : 2, c.burstCool = e(.4, .85), xg(c.x, c.y, 540));
@@ -1481,12 +1555,16 @@
                 break
               }
               // [v29] 겨눔(ko) 중엔 체포가 아니라 교전 — 곤봉 접근 붕괴 차단
-              // [v29] 겨눔(ko) 중엔 체포가 아니라 교전 — 곤봉 접근 붕괴 차단
               // [v36b] 무장 중(level<1)에도 경계 우선 — 수갑 대신 holdFire 대치
-              // [v29] 겨눔(ko) 중엔 체포가 아니라 교전 — 곤봉 접근 붕괴 차단
-              // [v36b] 수배 1개 미만(정보 없음)이면 경계 우선 — 수갑 대신 holdFire 대치
-              if (Bo() || ko > 0 || Eo() >= 2 && Io <= 0 || go.level < 1 && go.tipT <= 0) {
+              // [v40] 무장(총기 위협)일 때만 경계로 전환한다 — 무장이 없는데(주먹) 경계로
+              // 넘어가면 교전 분기의 '무장 없음→체포' 가드와 매 프레임 맞물려 바운스했다.
+              if (Bo() || ko > 0 || Eo() >= 2 && Io <= 0) {
                 tl - mo > 4 && (mo = tl), c.state = "engage", c.cuffT = 0;
+                break
+              }
+              // 상황 정보가 없으면 체포 대신 순찰 복귀(무장이면 경계 유지)
+              if (go.level < 1 && go.tipT <= 0) {
+                0 === g ? (c.state = "patrol", c.tx = We().x, c.ty = We().y, c.cuffT = 0) : (tl - mo > 4 && (mo = tl), c.state = "engage", c.cuffT = 0);
                 break
               }
               if (!x && c.lostT > 3) {
@@ -1513,6 +1591,8 @@
                 // [v31] ao→mvA — 닫힌 문 너머 대상에게 직선 ao로 박다 버벅대던 체포 추격을
                 // 문 통과 2단 동선으로 교체. 근접 추격도 문을 인지한다.
                 } else x && h < 140 ? mvA(c, Ua.x, Ua.y, .78 * c.speed, t) : x ? loTo(c, Ua.x, Ua.y, .78 * c.speed, t) : loTo(c, c.lx, c.ly, .72 * c.speed, t);
+                // [v40] eo 조향을 끈 대신 접근 중에도 몸통을 대상으로 향하게 한다(체포 추격)
+                x && (c.ang += r(c.ang, Math.atan2(Ua.y - c.y, Ua.x - c.x)) * i(8, t));
                 c.cuffT = Math.max(0, c.cuffT - t)
               } else {
                 c.vx *= Math.exp(-8 * t), c.vy *= Math.exp(-8 * t), c.ang += r(c.ang, Math.atan2(Ua.y - c.y, Ua.x - c.x)) * i(10, t);
@@ -1548,7 +1628,7 @@
                   // 보고: 갑자기 체포)은 경계(engage holdFire)로 만족한다. 주의: tipT는
                   // '신고 접수 → 출동 중' 신호일 뿐이고 위협 신고(.12/6초)로도 켜지므로
                   // 체포 권한 판정에 쓰면 안 된다(바로 직전 실패 원인).
-                  go.level < 1 ? (c.state = "engage", c.burstCool = Math.min(c.burstCool, .15), tl - Po > 3.4 && (Po = tl)) : (tl - bo > 4 && (bo = tl), c.state = "arrest");
+                  g > 0 && go.level < 1 ? (c.state = "engage", c.burstCool = Math.min(c.burstCool, .15), tl - Po > 3.4 && (Po = tl)) : (tl - bo > 4 && (bo = tl), c.state = "arrest");
                 else {
                   c.state = "patrol";
                   const t = We();
@@ -1581,6 +1661,12 @@
               // [v39] 문 통과 구출을 수색(hunt)에도 적용 — 기존엔 respond에만 있어
               // 수색 단계로 넘어간 경찰은 안/밖을 오가며 벽을 비벼도 구출이 없었다.
               exitHelp36(c, t);
+              // [v40] 문 진입 대기열 — 수색 중 여러 경찰이 한 건물로 몰릴 때 문 앞 정체 완화
+              const mqH40 = doorQueue40(c, t);
+              if (mqH40) {
+                loTo(c, mqH40.x, mqH40.y, .8 * c.speed, t);
+                break
+              }
               if (loTo(c, c.tx, c.ty, .85 * c.speed, t)) {
                 // [v32] 수색 스캔 단축 1.6~3s→1.1~2.1s·재스캔 쿨 7→5 — 수배자 수색 체감 개선
                 // [v36] 고수배 경계 단축 — 3성↑에선 두리번을 0.6~1.2초로 줄여 수색 템포를 올린다
@@ -1713,7 +1799,7 @@
               }
               break;
             case "direct": {
-              if (go.level > 0 || go.tipT > 0) {
+              if ((go.level > 0 || go.tipT > 0) && canRespond40(c)) {
                 c.state = "respond", c.tx = go.ax, c.ty = go.ay;
                 break
               }
@@ -1751,7 +1837,7 @@
                 c.state = "direct";
                 break
               }
-              if (go.level > 0) {
+              if (go.level > 0 && canRespond40(c)) {
                 c.state = "respond", c.tx = go.ax, c.ty = go.ay;
                 break
               }
@@ -1864,10 +1950,25 @@
               maxE30 = (o.disabled ? 30 : o.max * wf30);
             let pull30 = 0;
             for (const wh of o.wheels || []) wh.flat && wh.lx > 0 && (pull30 += wh.ly > 0 ? 1.15 : -1.15);
-            t > 0 ? o.v += o.acc * t * a * wf30 : t < 0 ? o.v -= .85 * o.acc * -t * a : o.v *= Math.exp(-.9 * a), o.v = l(o.v, .35 * -maxE30, maxE30), o.steer += (steerIn - o.steer) * i(10, a * (o.flatN ? 1.25 : 1)), Math.abs(o.v) > 4 && (o.ang += (2.5 * o.steer + pull30 * .85 * l(Math.abs(o.v) / 200, 0, 1)) * l(Math.abs(o.v) / 190, 0, 1) * (o.v < 0 ? -1 : 1) * a),
+            // [v42] 연료 — 플레이어가 모는 차는 주행하며 기름이 준다. 바이크는 제외.
+            {
+              const gasCar = "bike" !== o.kind,
+                dry = gasCar && (o.fuel ?? 100) <= 0;
+              if (t > 0 && !dry) {
+                o.v += o.acc * t * a * wf30;
+                gasCar && (o.fuel = Math.max(0, (o.fuel ?? 100) - Math.abs(o.v) * .0022 * a));
+                gasCar && (o.fuel ?? 100) < 18 && (!o.fuelWarnT || tl - o.fuelWarnT > 6) && (o.fuelWarnT = tl, Ml("연료가 얼마 없다 — 종합마트 휘발유로 주유하자"));
+              } else if (t > 0 && dry) {
+                o.v *= Math.exp(-2.2 * a);
+                (!o.fuelWarnT || tl - o.fuelWarnT > 5) && (o.fuelWarnT = tl, Ml("기름이 떨어졌다 — 차가 더 이상 나아가지 않는다"));
+              } else t < 0 ? o.v -= .85 * o.acc * -t * a : o.v *= Math.exp(-.9 * a)
+            }
+            o.v = l(o.v, .35 * -maxE30, maxE30), o.steer += (steerIn - o.steer) * i(10, a * (o.flatN ? 1.25 : 1)), Math.abs(o.v) > 4 && (o.ang += (2.5 * o.steer + pull30 * .85 * l(Math.abs(o.v) / 200, 0, 1)) * l(Math.abs(o.v) / 190, 0, 1) * (o.v < 0 ? -1 : 1) * a),
             (o.flatN || 0) > 0 && Math.abs(o.v) > 60 && Math.random() < 9 * a && (g.push({ x: o.x + Math.cos(o.ang) * o.L * .3, y: o.y + Math.sin(o.ang) * o.L * .3, vx: e(-14, 14), vy: e(-24, -6), r: e(2.5, 4.5), gr: 12, life: .5, max: .5, a: .32, spr: "#3a3a40", drag: 2, ph: e(0, t) }), Math.random() < .4 && x.push({ x: o.x + Math.cos(o.ang) * o.L * .3, y: o.y + Math.sin(o.ang) * o.L * .3, vx: e(-120, 120), vy: e(-120, 120), life: e(.05, .1), max: .1, drag: 6, len: 1, w: 1, col: "#ffd76a" }))
           }
-          Math.abs(o.v) > 1 && (o.x += Math.cos(o.ang) * o.v * a, o.y += Math.sin(o.ang) * o.v * a, o.x = l(o.x, 30, 3770), o.y = l(o.y, 30, 2970)), sn(o), fn(o)
+          // [v41] 차량 이동 경계를 확장 맵 크기로 — 기존 3770×2970 클램프 때문에 새 지구로
+          // 차를 몰고 "밖으로" 나갈 수 없던 버그(원도심 밖으로 차가 못 나감) 수정.
+          Math.abs(o.v) > 1 && (o.x += Math.cos(o.ang) * o.v * a, o.y += Math.sin(o.ang) * o.v * a, o.x = l(o.x, 30, j - 30), o.y = l(o.y, 30, G - 30)), sn(o), fn(o)
         }
         for (let t = 0; t < A.length; t++)
           for (let a = t + 1; a < A.length; a++) {
@@ -1960,10 +2061,12 @@
         // 하달하고, 그 외엔 마지막 목격 좌표를 유지해 자연스러운 수색·헤짐·체감을 만든다.
         if (go.radioT <= 0 && go.level >= 3 && go.sinceSeen < 6 && !Ua.dead && !(Ua.graceT > 0)) {
           go.radioT = 1.2;
+          // [v40] 무전 추정 위치도 용의자가 실내면 그 건물 안으로 제한한다(위 clampBld40 주석)
+          const rb40 = buildingAt(Ua.x, Ua.y), rbIn40 = rb40 && rb40.enter ? rb40 : null;
           for (const rc of C) {
             if (rc.dead || "engage" === rc.state || "arrest" === rc.state) continue;
             if ("respond" === rc.state || "hunt" === rc.state) {
-              rc.lx = Ua.x, rc.ly = Ua.y, rc.tx = Ua.x + e(-30, 30), rc.ty = Ua.y + e(-30, 30), rc.path = null
+              rc.lx = Ua.x, rc.ly = Ua.y, rc.tx = Ua.x + e(-30, 30), rc.ty = Ua.y + e(-30, 30), rbIn40 && ([rc.tx, rc.ty] = clampBld40(rc.tx, rc.ty, rbIn40)), rc.path = null
             } else rc.lx = Ua.x, rc.ly = Ua.y
           }
         }
@@ -2081,7 +2184,7 @@
         }
         for (let t = R.length - 1; t >= 0; t--) {
           const e = R[t];
-          !$o.has(e.behavior) && s(e.x, e.y, Ua.x, Ua.y) > 4e6 && R.splice(t, 1)
+          !$o.has(e.behavior) && !e.persist46 && s(e.x, e.y, Ua.x, Ua.y) > 4e6 && R.splice(t, 1)
         }
         for (; W.length > 40;) W.shift()
       }(f),

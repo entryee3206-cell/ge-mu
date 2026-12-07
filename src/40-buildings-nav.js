@@ -334,8 +334,9 @@
     hp: 55
   });
   const Qt = 20,
-    te = Math.ceil(190),
-    ee = Math.ceil(150),
+    // [v41] 맵 확장 — 네비 그리드를 지도 크기(j×G)에서 계산한다(기존 190×150 고정).
+    te = Math.ceil(j / Qt),
+    ee = Math.ceil(G / Qt),
     ae = [1, -1, 0, 0, 1, 1, -1, -1],
     le = [0, 0, 1, -1, 1, -1, 1, -1],
     oe = new Uint8Array(te * ee),
@@ -386,6 +387,34 @@
           const n = t + o,
             i = e + a2;
           if (!(n < 0 || i < 0 || n >= te || i >= ee || oe[i * te + n]) && se[i * te + n] === rgn) return [n, i]
+        }
+    return null
+  }
+  // [v40] 실내 추정 위치 클램프 — 수배자의 위치 추정에 붙는 무작위 지터가 벽 밖으로
+  // 튀면, 경찰이 '건물 안의 용의자'가 아니라 벽 바깥의 허구 좌표를 향해 건물을 한 바퀴
+  // 돌았다(사용자 보고: 구석에 붙으면 밖에서 못 들어옴). 용의자가 실내로 확인된 동안은
+  // 청각·무전 추정치도 그 건물 안으로 제한해 문으로 곧장 향하게 한다.
+  function clampBld40(x, y, b) {
+    if (!b) return [x, y];
+    const m = Math.min(22, b.w / 4, b.h / 4);
+    return [l(x, b.x + m, b.x + b.w - m), l(y, b.y + m, b.y + b.h - m)]
+  }
+  // [v40] 건물 내부 지역 스냅 — 목표 셀이 구석(벽·가구 클리어런스)에 눌려 막혔을 때,
+  // 시작과 같은 네비 지역이면서 '목표 건물 내부'인 가장 가까운 자유 칸을 찾는다.
+  // 기존 지역 불일치 폴백은 경찰이 실내에 있어도 문 바깥점으로 보내 문 앞에서 안/밖을
+  // 오가게 만들었다(사용자 보고: 건물 구석에 붙으면 경찰이 못 들어옴). 실내 목표면
+  // 같은 방 안의 도달 가능한 칸으로 스냅해 문 왕복 없이 접근하게 한다.
+  function deIn(t, e, a, rgn, bld) {
+    for (let l = 1; l <= a; l++)
+      for (let dy = -l; dy <= l; dy++)
+        for (let dx = -l; dx <= l; dx++) {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) !== l) continue;
+          const n = t + dx,
+            i = e + dy;
+          if (n < 0 || i < 0 || n >= te || i >= ee || oe[i * te + n] || se[i * te + n] !== rgn) continue;
+          const px = n * Qt + 10,
+            py = i * Qt + 10;
+          if (px > bld.x + 2 && px < bld.x + bld.w - 2 && py > bld.y + 2 && py < bld.y + bld.h - 2) return [n, i]
         }
     return null
   }
@@ -455,11 +484,11 @@
   }
   const pe = [],
     ue = [2.6, 4.2, 5.8].map(t => ({
-      x: xt + 248 * Math.cos(t),
-      y: gt + 190 * Math.sin(t),
+      x: xt + (pt + 18) * Math.cos(t),
+      y: gt + (ut + 18) * Math.sin(t),
       face: t + Math.PI,
-      bx: xt + 206 * Math.cos(t),
-      by: gt + 148 * Math.sin(t)
+      bx: xt + (pt - 24) * Math.cos(t),
+      by: gt + (ut - 24) * Math.sin(t)
     })),
     be = [{
       x: 1310,
@@ -560,7 +589,7 @@
   // 반경 6→9→12→15로 확대하며 '대형 지역(파편 아님)' 자유 칸을 우선 찾는다.
   function rescueTarget36(t) {
     const [cx, cy] = ye(t.x, t.y), deep = Math.min(3, t.rescueDeep || 0);
-    let any = null;
+    let any = null, anyLos = null;
     for (const rad of [6 + 3 * deep, 9 + 3 * deep, 12 + 3 * deep, 16]) {
       for (let rr = 1; rr <= rad; rr++)
         for (let dy = -rr; dy <= rr; dy++)
@@ -569,12 +598,19 @@
             const gx = cx + dx, gy = cy + dy;
             if (gx < 0 || gy < 0 || gx >= te || gy >= ee || oe[gy * te + gx]) continue;
             const idx = gy * te + gx;
-            if (regionBig36(idx)) return [gx, gy];
+            // [v40] 시야(몸 너비)가 뚫린 칸을 우선한다 — 구출 슬립이 벽을 관통해 경찰이
+            // 벽을 뚫고 순간이동/점프하듯 보이던 인상을 제거(사용자 보고).
+            const los = losCells37(t.x, t.y, gx * Qt + 10, gy * Qt + 10);
+            if (regionBig36(idx)) {
+              if (los) return [gx, gy];
+              if (!any) any = [gx, gy]
+            }
+            if (los && !anyLos) anyLos = [gx, gy];
             if (!any) any = [gx, gy]
           }
-      if (any && rad >= 16) return any
+      if (any && rad >= 16) break
     }
-    return any || de(cx, cy, 6)
+    return anyLos || any || de(cx, cy, 6)
   }
   // [v36] 문 통과 구출 — respond 경찰이 실내↔실외 경계에서 1.2초 창 기준 26px 미만으로
   // 밖에 나와있는 상태가 2번 반복되면(예산 소진·A* 간헐 실패·스냅 점프의 복합 결과)
@@ -592,7 +628,7 @@
         const rc = rescueTarget36(c);
         if (rc && regionBig36(rc[1] * te + rc[0])) {
           c.fragCd36 = tl + 3, c.fragDeep36 = Math.min(4, (c.fragDeep36 || 0) + 1), c.rescueDeep = c.fragDeep36;
-          dust(c.x, c.y), V28n.rescue++, c.path = null, c.pathTx = void 0, c.pathTy = void 0;
+          V28n.rescue++, c.path = null, c.pathTx = void 0, c.pathTy = void 0;
           c.rescue = { x: rc[0] * Qt + 10, y: rc[1] * Qt + 10, T: .8 };
           return
         }
@@ -623,7 +659,7 @@
         const outv36 = { t: [0, -1], b: [0, 1], l: [-1, 0], r: [1, 0] }[dpB.doorObj.side];
         const push36 = inside36 ? 50 : -50;
         c.exitT36 = 0, c.doorT36 = 0, c.exitCd36 = tl, c.path = null, c.pathTx = void 0, c.pathTy = void 0;
-        dust(c.x, c.y), V28n.rescue++;
+        V28n.rescue++;
         c.rescue = { x: tgt.x + outv36[0] * push36, y: tgt.y + outv36[1] * push36, T: 1.4 }
       } else { c.exitT36 = 0, c.doorT36 = 0 }
     }
@@ -665,10 +701,27 @@
           oe[o] = 1;
           continue
         }
+        // [v41d] 강 남쪽은 초지 — 도로 네비 차단을 하지 않아 한 덩어리로 연결된다.
+        if (l > 4205) continue;
         const n = N.some(t => Math.abs(a - t) < _),
           i = $.some(t => Math.abs(l - t) < _);
         (n || i) && (lt.some(t => a > t.x - 9 && a < t.x + t.w + 9 && l > t.y - 9 && l < t.y + t.h + 9) || (oe[o] = 1))
       }
+    // [v41] 확장 지구 골목은 보행 골목으로 둔다(차도 네비 차단 없음).
+    //   차도까지 막으면 건물 충돌 여유와 맞물려 1칸 고립 포켓이 대량 생겼다.
+    //   강물(Z)은 위 첫 루프에서 이미 막혔고, 다리 구간만 아래에서 다시 연다.
+    for (const c of EXP.bridgeClear) {
+      const x0 = Math.max(0, Math.floor(c.x / Qt)),
+        x1 = Math.min(te - 1, Math.floor((c.x + c.w) / Qt)),
+        y0 = Math.max(0, Math.floor(c.y / Qt)),
+        y1 = Math.min(ee - 1, Math.floor((c.y + c.h) / Qt));
+      for (let yy = y0; yy <= y1; yy++)
+        for (let xx = x0; xx <= x1; xx++) {
+          const px = xx * Qt + 10,
+            py = yy * Qt + 10;
+          px > c.x && px < c.x + c.w && py > c.y && py < c.y + c.h && (oe[yy * te + xx] = 0)
+        }
+    }
     for (const t of A) {
       // [v19] 주차 차량도 장애물로 반영 — 경찰이 가까운 경로를 찾지 못하고 멀리 돌아가는 문제 수정
       // [v26] AABB 전체 채우기(+10 여유) → 벽과 동일한 13px 거리 판정으로 교체.
@@ -715,6 +768,10 @@
     }
   }
   function buildNavComp() {
+    // [v45] 지역 라벨을 매번 새로 계산한다 — 기존엔 se를 비우지 않아 첫 호출 이후
+    //  건물/차량 변화가 반영되지 않았고, 40 이후 파일이 추가한 건물의 실내가
+    //  바깥 보도와 다른 지역으로 남아 A*가 문을 건너지 못했다.
+    se.fill(0);
     let t = 0;
     for (let e = 0; e < te * ee; e++) {
       if (oe[e] || se[e]) continue;
@@ -947,6 +1004,8 @@
         steer: 0,
         hp: i.hp,
         maxHp: i.hp,
+        // [v42] 연료 — 플레이어가 모는 차량만 소모. 종합마트 휘발유로 주유.
+        fuel: 100,
         driver: null,
         parked: !0,
         ai: null,
@@ -988,11 +1047,14 @@
       // 봉쇄했고, 건물 모서리와 겹치면 블록 주변 도로망이 네비 지역으로 파편화됐다(근원 수정).
       Ee(Math.random() < .25 ? "taxi" : "car", t + _ - 20, a, Math.PI / 2 * (Math.random() < .5 ? 1 : -1), {})
     }
-  for (const t of $)
+  for (const t of $) {
+    // [v41d] 강 남쪽(초지)에는 주차 차량을 두지 않는다.
+    if (t > 4205) continue;
     for (let e = 0; e < 2; e++) {
       const a = [J[1][0] + 180, J[2][0] + 300][e];
       Ee(Math.random() < .25 ? "taxi" : "car", a, t + _ - 20, Math.random() < .5 ? 0 : Math.PI, {})
     }
+  }
   Ee("police", vt.x + vt.w / 2 + 110, vt.y + vt.h + 90, 0, {}), Ee("car", Tt.x + 315, Tt.y + 190, 0, {});
   mergeGaps(), buildNav(), buildNavComp();
   const Be = "#15171b",
@@ -1159,11 +1221,15 @@
 
   function ra(e) {
     const asc = e.cs || .68;
-    B.fillStyle = "rgba(0,0,0,.16)", B.beginPath(), B.ellipse(e.x + 2, e.y + 4, 9.5 * asc, 4.6 * asc, 0, 0, t), B.fill();
+    // [v45] 단일 타원 → 몸 실루엣을 닮은 다층 소프트 그림자(92-npc-shadow.js)
+    npcShadow92(e, asc);
     const a = e.cs || .68,
       // [v27b] 부상 단계(il) — _im(이동 배율)에서 역산. 1=경상 2=중상: 절뚝거림·허리 굽힘·오혈·팔 감싸기에 쓰인다
       il = !e.dead && e._im < 1 ? (e._im <= .5 ? 2 : 1) : 0,
-      i = Math.hypot(e.vx, e.vy),
+      // [v44] 제자리걸음 방지 — 애니메이션 속도는 '의도 속도(vx/vy)'가 아니라 실제 이동 속도(mvSpd)를
+      // 쓴다. 벽·가구에 막혀 몸이 못 움직이는데 vx/vy만 남아 다리만 계속 젓던 문제(사용자 보고) 수정.
+      iDir = Math.hypot(e.vx, e.vy),
+      i = void 0 !== e.mvSpd ? e.mvSpd : iDir,
       s = Math.min(1, i / 70),
       c = e.phase,
       h = e.ext,
@@ -1175,7 +1241,7 @@
       u = 3.4 * h,
       b = e.vx / 235 * 2.2,
       m = e.vy / 235 * 2.2,
-      v = i > 8 ? (e.vx * g + e.vy * p) / i : 0,
+      v = iDir > 8 ? (e.vx * g + e.vy * p) / iDir : 0,
       M = e.punchT >= 0 ? function(t) {
         if ((t = l(t, 0, 1)) < .2) return -5 * n(t / .2);
         if (t < .45) {
@@ -1407,7 +1473,15 @@
         if (hld39) {
           const lft39 = reachLocal39(e, k, W + b * a + g * A, I + m * a + p * A, a, hld39.l[0], hld39.l[1]),
             rgt39 = reachLocal39(e, k, W + b * a + g * A, I + m * a + p * A, a, hld39.r[0], hld39.r[1]);
-          _ = lft39, $ = rgt39
+          // [v40] 팔 길이 상한 — 손잡이/환자가 멀어 팔이 최대로 뻗어 '괴상하게 늘어나' 보이던
+          // 문제 방지: 어깨에서 15px를 넘으면 그 방향으로 당겨 팔을 접는다(사용자 보고).
+          // [v44] 24→15 — 보조 대원이 들것 반대편을 잡을 때 팔이 길게 뻗던 것 완화.
+          const shX40 = -.5 - .6 * C,
+            cl40 = (px, py, sy) => {
+              const dx = px - shX40, dy = py - sy, rr = Math.hypot(dx, dy) || 1, mx = 15;
+              return rr > mx ? [shX40 + dx / rr * mx, sy + dy / rr * mx] : [px, py]
+            };
+          _ = cl40(lft39[0], lft39[1], -7.8), $ = cl40(rgt39[0], rgt39[1], 7.8)
         }
       }
     }
@@ -1417,7 +1491,11 @@
       _ = [_[0] * g39 - 1.6 * fx39.sp, _[1] * g39 + 3.6 * fx39.sp], $ = [$[0] * g39 - 1.6 * fx39.sp, $[1] * g39 - 3.6 * fx39.sp]
     }
     const X = -.5 - .6 * C;
-    B._skin = x.skin, B.fillStyle = x.uni;
+    // [v44] 민소매(탱크톱) — 팔을 셔츠 밖으로 빼고 피부색으로 그린다.
+    // 팔 색을 옷 색으로 쓰면 소매 없는 옷이어도 팔이 옷에 묻힌 것처럼 보였음(사용자 요청).
+    const armCol = x.sleeveless ? (x.skin || "#e6b892") : x.uni,
+      armOff = x.sleeveless ? 11 : 7.8;
+    B._skin = x.skin, B.fillStyle = armCol;
     // [v27b] 부상자는 팔 자연 스윙(Y) 대신 IK 팔을 쓴다 — 감싸는 손이 보이도록
     // [v39] hd39(붙잡기·실기·이송)도 같은 이유로 IK 팔을 쓴다
     const Y = "none" === F && e.punchT < 0 && !K && !Ye[e.state] && !E && !(il && !L) && !hd39,
@@ -1432,8 +1510,8 @@
           const l = .5 + .5 * e * Math.cos(c - .7);
           return s * o(.2 + .1 * a + (.2 + .15 * a) * l, 1.25 + .3 * l + .1 * d, t)
         };
-      tt = aa(X, 7.8, n * r, f(1), 1, x.uni, s, x.ss, t, e.relaxVis), Q = aa(X, -7.8, -n * r, f(-1), -1, x.uni, s, x.ss, t, e.relaxVis)
-    } else Q = la(X, -7.4, _[0], _[1], -1), tt = la(X, 7.4, $[0], $[1], 1);
+      tt = aa(X, armOff, n * r, f(1), 1, armCol, s, x.ss, t, e.relaxVis), Q = aa(X, -armOff, -n * r, f(-1), -1, armCol, s, x.ss, t, e.relaxVis)
+    } else B.fillStyle = armCol, Q = la(X, -armOff, _[0], _[1], -1), tt = la(X, armOff, $[0], $[1], 1);
     if ("gun" === F && P > .4 && P < 1 && !x.noReload && (B.save(), B.translate(Q[0], Q[1]), B.rotate(o(-.2, N, n((P - .55) / .35))), B.fillStyle = Be, f(B, -1, -1.6, 8, 3.2, 1), B.fill(), B.restore()), ("melee" === F || "throw" === F) && (B.save(), B.translate(Z ? Z.w[0] : tt[0], Z ? Z.w[1] : tt[1]), B.rotate(U), na(e.weap, 0), B.restore()), "gun" === F) oa(tt[0], tt[1], Z ? Z.a : N), oa(Q[0], Q[1], Z ? o(.5 * O + .1, N - .12, n(Z.p)) : P >= 0 && !x.noReload ? N - .4 : N - .12);
     else if ("melee" === F || "throw" === F) oa(tt[0], tt[1], U), oa(Q[0], Q[1], "bat" === e.weap ? U + .05 : Q[2]);
     else if (!Y) {
@@ -1451,7 +1529,7 @@
       B.save(), B.translate(e[0], e[1]), B.rotate(t + .5), B.fillStyle = "#23262c", f(B, -3.6, -2.8, 8.4, 5.6, 1.8), B.fill(), B.fillStyle = "#f2d23c", f(B, -2.2, -1.8, 5.8, 3.6, 1.4), B.fill(), B.restore()
     }
     "musician" === e.behavior && (B.save(), B.translate(.5 * q[0] + 1, .5 * q[1]), B.rotate(O + .7), B.fillStyle = "#8a5a2a", B.beginPath(), B.ellipse(6, 0, 9, 6.5, 0, 0, t), B.fill(), B.fillStyle = "#5a3a18", B.beginPath(), B.ellipse(6, 0, 3.6, 3, 0, 0, t), B.fill(), B.strokeStyle = "#3a2a14", B.lineWidth = 1.6, B.beginPath(), B.moveTo(1, -5), B.lineTo(14, 4.5), B.stroke(), B.restore()), // [r9] 목격 즉시 전원이 폰을 꺼내던 부자연스러움 — 신고를 하기로 한 사람만, 그도 신고 임박(reportT<1.1)때부터 폰을 꺼낸다
-              ("reporting" === e.state || e.threatByP && !e.reported && !e.dead && (void 0 === e.reportT || e.reportT < 1.1)) && (B.save(), B.translate(7.4, -7.2), B.rotate(-.55), B.fillStyle = "#15171b", f(B, -2.6, -4.6, 5.2, 9.2, 1.4), B.fill(), B.fillStyle = "rgba(130,175,225,.85)", B.fillRect(-1.8, -3.6, 3.6, 7.2), B.restore());
+              ("reporting" === e.state || e.medCallT > 0 || e.threatByP && !e.reported && !e.dead && (void 0 === e.reportT || e.reportT < 1.1)) && (B.save(), B.translate(7.4, -7.2), B.rotate(-.55), B.fillStyle = "#15171b", f(B, -2.6, -4.6, 5.2, 9.2, 1.4), B.fill(), B.fillStyle = "rgba(130,175,225,.85)", B.fillRect(-1.8, -3.6, 3.6, 7.2), B.restore());
     const et = 1.2 + 3.4 * h - 1.6 * e.rec,
       at = O,
       lt = u - 2.4,
@@ -1495,7 +1573,7 @@
     //                              5: 뻗쳐 쓰러진 자세(사지가 벌어진 얼굴 보기 자세)
     4 === y && (u += 1.15, p *= .35, x = 1.05, g = .45, b = !0),
     5 === y && (p *= 1.5, u -= .35, x = 1.22, g = 1.2),
-    B.save(), B.globalAlpha = r, B.translate(e, a), B.rotate(l), B.scale(.78 * n, .78 * n), B.fillStyle = "rgba(0,0,0,0.16)", B.beginPath(), B.ellipse(-1, .5, 24, 13.5, 0, 0, t), B.fill();
+    B.save(), B.globalAlpha = r, B.translate(e, a), B.rotate(l), B.scale(.64 * n, .64 * n), B.fillStyle = "rgba(0,0,0,0.16)", B.beginPath(), B.ellipse(-1, .5, 24, 13.5, 0, 0, t), B.fill();
     const m = o.pant || o.uni;
     for (const t of [-1, 1]) {
       // [v30.1] 다리 기저각 클램프 — 포즈2(큰 다리 벌림)에서 각도가 2π 쪽으로 넘가며
@@ -1530,7 +1608,7 @@
     }
     B.fillStyle = o.uni, B.beginPath(), B.moveTo(10, -11.5), B.quadraticCurveTo(12, 0, 10, 11.5), B.lineTo(-6, 8.6), B.quadraticCurveTo(-9, 0, -6, -8.6), B.closePath(), B.fill(), B.fillStyle = "rgba(0,0,0,0.12)", B.fillRect(-8, -9, 4, 18), o.trim && (B.fillStyle = o.trim, B.fillRect(7.6, -11, 2.2, 22)), B.save(), B.translate(16.5, 0), B.scale(.72, .72), B.fillStyle = o.skin;
     for (const e of [-1, 1]) B.beginPath(), B.ellipse(-1, 7.8 * e, 1.6, 2.2, 0, 0, t), B.fill();
-    B.beginPath(), B.ellipse(0, 0, 9, 8.2, 0, 0, t), B.fill(), B.fillStyle = o.hair, d ? (B.beginPath(), B.ellipse(-1.6, 0, 8, 8.4, 0, .62 * Math.PI, 1.38 * Math.PI, !0), B.closePath(), B.fill(), B.beginPath(), B.ellipse(-1.2, 0, 8.4, 8.6, 0, .5 * Math.PI, 1.5 * Math.PI), B.fill()) : (B.beginPath(), B.ellipse(0, 0, 9.2, 8.4, 0, 0, t), B.fill()), d && (B.fillStyle = "rgba(30,20,16,0.7)", B.beginPath(), B.arc(3.6, -2.8, .9, 0, t), B.arc(3.6, 2.8, .9, 0, t), B.fill()), "cap" !== o.hat && "helmet" !== o.hat || (B.fillStyle = "helmet" === o.hat ? "#191c22" : o.hatCol || "#2a3d66", B.beginPath(), B.ellipse(-.6, 0, 8.8, 8.4, 0, .55 * Math.PI, 1.45 * Math.PI, !0), B.closePath(), B.fill(), B.beginPath(), B.ellipse(-.6, 0, 9.4, 8.8, 0, 0, t), B.fill()), B.restore(),
+    B.beginPath(), B.ellipse(0, 0, 9, 8.2, 0, 0, t), B.fill(), B.fillStyle = o.hair, d ? (B.beginPath(), B.ellipse(-1.6, 0, 8, 8.4, 0, .62 * Math.PI, 1.38 * Math.PI, !0), B.closePath(), B.fill(), B.beginPath(), B.ellipse(-1.2, 0, 8.4, 8.6, 0, .5 * Math.PI, 1.5 * Math.PI), B.fill()) : (B.beginPath(), B.ellipse(0, 0, 9.2, 8.4, 0, 0, t), B.fill()), "cap" !== o.hat && "helmet" !== o.hat || (B.fillStyle = "helmet" === o.hat ? "#191c22" : o.hatCol || "#2a3d66", B.beginPath(), B.ellipse(-.6, 0, 8.8, 8.4, 0, .55 * Math.PI, 1.45 * Math.PI, !0), B.closePath(), B.fill(), B.beginPath(), B.ellipse(-.6, 0, 9.4, 8.8, 0, 0, t), B.fill()), B.restore(),
     // [v39] 시체 정교화(#3) — 옷에 묻은 피·상처 자국. fa()가 건넨 blood 플래그가 있을 때만 그린다
     fl && fl.blood > 0 ? (B.fillStyle = "rgba(96,18,14," + (.6 * fl.blood).toFixed(3) + ")", B.beginPath(), B.ellipse(1.4 + (h - .5) * 7, -2.6 + (h - .5) * 7, 3.4 * fl.blood, 2.3 * fl.blood, h * 3, 0, t), B.fill(), B.beginPath(), B.ellipse(6.6, 5.4, 2.1 * fl.blood, 1.5 * fl.blood, .6, 0, t), B.fill(), B.beginPath(), B.ellipse(13.4, -3.6, 2.5 * fl.blood, 1.7 * fl.blood, -.4, 0, t), B.fill(), B.fillStyle = "rgba(24,18,18,.55)", B.fillRect(-2.4, -.8, 5.6, 1.3)) : 0,
     B.restore(), B.globalAlpha = 1
@@ -1715,12 +1793,14 @@
   // [v32] shelf(매장 진열대) 추가 — 진열대는 허리 높이 가구다. 기존엔 고장애물로
   // 분류돼 시야·총알까지 완전 차단 → '진열대 뒤에 있는데 경찰이 못 보고 못 쏘고'
   // 우왕좌왕하던 문제의 직접 원인이었다(displaycase·rack은 원래 통과 대상).
-  const LOWOB = new Set(["counter", "table", "desk", "waitrow", "chair", "stool", "sofa", "bench", "divider", "stanchion", "coffee", "bed", "displaycase", "produce", "trash", "pcdesk", "kitchen", "medeq", "belt", "carts", "gunwall", "rack", "target", "platform", "iv", "cooler", "curtain", "hatch", "trunk", "plant", "lamppost", "hydrant", "busstop", "bike", "numsign", "reg", "rug", "crate", "gurney", "wheelchair", "o2tank", "medbin", "xray", "shelf"]);
+  const LOWOB = new Set(["counter", "table", "desk", "waitrow", "chair", "stool", "sofa", "bench", "divider", "stanchion", "coffee", "bed", "displaycase", "produce", "trash", "pcdesk", "kitchen", "medeq", "belt", "carts", "gunwall", "rack", "target", "platform", "iv", "cooler", "curtain", "hatch", "trunk", "plant", "lamppost", "hydrant", "busstop", "bike", "numsign", "reg", "rug", "crate", "gurney", "wheelchair", "o2tank", "medbin", "xray", "shelf", "officeDesk47", "officeChair47", "meetingTable47", "hedge46", "planter46", "benchV46"]);
 
   function xa(t, e, a, l, v) {
     let o = null,
       n = 2;
     for (const i of Z) {
+      // [v41] 강물은 이동만 막고 시선/총알은 통과시킨다(강 건너를 볼 수 있어야 함).
+      if (i.water) continue;
       if (v && i.prop && LOWOB.has(i.prop.kind)) continue;
       const r = ya(t, e, a, l, i);
       r && r.t < n && (n = r.t, o = r, o.o = i)

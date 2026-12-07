@@ -352,6 +352,8 @@
 
   function Na(o, n, i, r, f) {
     if (o.dead) return;
+    // [v42] 플레이어의 힘 스탯 — 근접·총기 등 플레이어가 준 피해에 배율 적용
+    (r === Ua || "player" === r || "punch" === r) && Ua.strDmg > 1 && (n *= Ua.strDmg);
     Number.isFinite(i) || (i = Math.atan2(o.y - Ua.y, o.x - Ua.x));
     // [v30] 강화 경찰 방탄복 — 총탄 피해 35% 감소(폭발은 15%만). 시각 오버레이는 렌더단에서.
     o.kind === "cop" && 2 === o.tier && (n *= "boom" === r ? .85 : .65), o.hp -= n, o.flashT = .12;
@@ -664,6 +666,19 @@
       maxHp: 100,
       st: 100,
       exhaust: !1,
+      // [v42] 힘/생활용품 — 헬스장 운동으로 힘이 오르면 피해가 세지고 스태미나 소모가 줄어든다.
+      str: 0,
+      strDmg: 1,
+      staEff: 1,
+      gear: {},
+      holdBall45: null,
+      flash45: !1,
+      fishT45: 0,
+      trainT45: 0,
+      trainCd45: 0,
+      trainRep45: 0,
+      readCd45: 0,
+      guitarT45: 0,
       money: 8e4,
       inv: ["fists", "bat", "knife", "pistol", "shotgun", "grenade"],
       slot: 0,
@@ -712,7 +727,8 @@
       hurtDir: 0,
       foods: [],
       fslot: -1,
-      graceT: 0,
+      // [v42] 시작 직후 4초 무적 — 스폰 자리에서 차/경찰/시민에게 우연히 맞는 '시작 피해' 방지
+      graceT: 4,
       prevStore: null,
       pal: {
         uni: "#1d2027",
@@ -827,8 +843,15 @@
   }
 
   function wl() {
-    const t = Math.ceil(go.level - .01),
-      e = "★".repeat(t) + "☆".repeat(Math.max(0, 5 - t));
+    const t = Math.ceil(go.level - .01);
+    // [v42] 수배 0이면 별 UI 자체를 숨긴다 — 시작하자마자 '☆☆☆☆☆' 상자가 뜨던 문제.
+    if (t <= 0) {
+      fl.textContent !== "" && (fl.textContent = "");
+      fl.style.display !== "none" && (fl.style.display = "none");
+      return;
+    }
+    const e = "★".repeat(t) + "☆".repeat(Math.max(0, 5 - t));
+    fl.style.display !== "block" && (fl.style.display = "block");
     fl.textContent !== e && (fl.textContent = e, fl.style.color = t >= 3 ? "#b8362e" : "#141414")
   }
   let Sl = "",
@@ -902,6 +925,10 @@
   // [v15] "클릭 시 시작" 화면 제거 — 게임을 곧바로 시작한다 (소리는 첫 입력 시 켜진다)
   function Wl() {
     el || (el = !0, E.focus(), function() {
+      // [v42] 시작 상태 초기화 — 이전 상태/우연한 피격으로 체력·수배·별이 남지 않게.
+      Ua.hp = Ua.maxHp, Ua.st = 100, Ua.exhaust = !1, Ua.hurtT = 0, Ua.hurtDir = 0,
+      Ua.graceT = Math.max(Ua.graceT || 0, 4), go.level = 0, go.tipT = 0, go.pend = null;
+      wl(), Tl(), kl();
       for (const t of Te.concat(we, Ce, Pe, Ae)) t.c = oo(t);
       for (const t of Re) {
         const e = Fo(t.x, t.y, 1);
