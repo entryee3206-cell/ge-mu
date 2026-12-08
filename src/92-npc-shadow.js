@@ -15,8 +15,10 @@
       // 걸을수록 접지점이 살짝 앞뒤로 흔들린다(발 교대)
       sway = Math.sin(ph * 2) * .7 * run,
       bob = Math.abs(Math.cos(ph)) * .35 * run,
-      cx = e.x + 2.1,
-      cy = e.y + 3.7 + bob;
+      // [v48] 태양 방향 그림자 — 건물/나무와 같은 광원을 공유한다.
+      _sv96 = shadowVec96(.28),
+      cx = e.x + _sv96.x,
+      cy = e.y + _sv96.y + bob;
     B.save();
     B.translate(cx + sway, cy);
     B.rotate(ang);

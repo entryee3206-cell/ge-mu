@@ -1,5 +1,5 @@
   // ===== [v43] 강변·광장 활기 — 분수 연출, 관광객, 버스킹, 소매치기 ==============
-  //  - 분수 광장(2000,3350)·그랜드 광장(3800,3000)·북동 공원 광장을 중심으로 꾸민다.
+  //  - 분수 광장(1900,3245,r=360)·그랜드 광장(3800,3000)·북동 공원 광장을 중심으로 꾸민다.
   //    (강변 오버룩의 분수·페스티벌 장식은 v44에서 삭제 — 평범한 도시 광장 연출만 남긴다)
   //  - drawFountain45(): 계단식 분수 + 물줄기/물방울 + 야간 조명. 기존 광장/오버룩 렌더에서 호출.
   //  - drawPlazaDecor46(): 광장 테두리 화단·꽃잎·가로등 불빛.
@@ -8,7 +8,7 @@
   //    화단·볼라드등을 링으로 배치해 '평범하고 깔끔한 도시 광장'으로 정리했다.
   //  - plazaTick46(): 사진 타이머, 구경꾼 시선/박수, 소매치기 범행, 화가/피크닉 자세.
   const PLAZA46 = (() => {
-    const fp = (EXP.plazas || []).find(p => "fountain" === p.type && p.x < 3000) || { x: 2000, y: 3350, r: 80 };
+    const fp = (EXP.plazas || []).find(p => "fountain" === p.type && p.x < 3000) || { x: 1900, y: 3245, r: 360 };
     const gp = (EXP.plazas || []).find(p => "grand" === p.type) || { x: 3800, y: 3000, r: 130 };
     const park = (EXP.plazas || []).find(p => "fountain" === p.type && p.x > 6000) || { x: 7047, y: 950, r: 92 };
     const ov = (EXP.overlooks || []).find(o => Math.abs(o.x - 2400) < 2 && o.dir < 0) || { x: 2400, y: 3830, dir: -1, w: 88 };
@@ -210,15 +210,18 @@
       night = kn() > .15;
     // [v44] 강변 페스티벌(전구/깃발) 삭제 — 광장 연출은 광장 안에서만.
     for (const p of plazas) {
+      // [v47] 확대된 분수 광장은 꽃잎/화단 수를 늘려 넓어진 면을 채운다.
+      const bigF = p === PLAZA46.fp && p.r > 150;
       // 분수 주변 꽃잎
-      for (let i = 0; i < 30; i++) {
-        const a = i / 30 * t + (p === PLAZA46.fp ? .4 : 1.1), rr = p.r * (.72 + .18 * ((i * 37) % 10) / 10);
+      const petals = bigF ? 72 : 30;
+      for (let i = 0; i < petals; i++) {
+        const a = i / petals * t + (p === PLAZA46.fp ? .4 : 1.1), rr = p.r * (.72 + .18 * ((i * 37) % 10) / 10);
         B.fillStyle = ["rgba(217,127,164,.5)", "rgba(232,194,74,.45)", "rgba(242,239,230,.6)"][i % 3];
         B.save(), B.translate(p.x + Math.cos(a) * rr, p.y + Math.sin(a) * rr), B.rotate(a + i);
-        B.beginPath(), B.ellipse(0, 0, 3.2, 1.5, 0, 0, t), B.fill(), B.restore()
+        B.beginPath(), B.ellipse(0, 0, bigF ? 3.8 : 3.2, bigF ? 1.8 : 1.5, 0, 0, t), B.fill(), B.restore()
       }
       // 테두리 화단 — 광장 가장자리에 낮은 꽃밭을 흩뿌린다(가운데만 몰리지 않게)
-      const beds = "grand" === p.type ? 16 : 12,
+      const beds = bigF ? 24 : ("grand" === p.type ? 16 : 12),
         cols = ["#d97fa4", "#e8c24a", "#f2efe6", "#c95a4a", "#8fb0e8"];
       for (let i = 0; i < beds; i++) {
         const a = i / beds * t + .2, rr = p.r * .89,
@@ -254,6 +257,9 @@
   // ---- 광장 소품 -----------------------------------------------------------
   {
     const fp = PLAZA46.fp, gp = PLAZA46.gp, pk = PLAZA46.park;
+    // [v47] 분수 광장이 r=80 → 360으로 커졌다. 예전 중앙 소품 배치(절대 px)를
+    //   1.4배로 벌려 확대된 분수/광장 안에서 겹치지 않게 한다.
+    const FK = 1.4;
     const lamp = (x, y) => {
       PLAZA46.lamps.push({ x: x, y: y });
       ct(x - 5, y - 5, 10, 10, "lamppost", { solid: !1 })
@@ -281,26 +287,27 @@
     };
     const benchV = (x, y) => ct(x, y, 16, 44, "benchV46", { solid: !0, mat: "wood", hp: 70, sittable: !0 });
     // 분수 광장 — 벤치/화단/이젤/버스커 케이스/노점 + 테두리 가로등·링 장식
-    PLAZA46.benchF1 = benchAt(fp.x - 104, fp.y - 8, 0);
-    PLAZA46.benchF2 = benchAt(fp.x + 60, fp.y - 8, Math.PI);
-    PLAZA46.benchF3 = benchAt(fp.x - 10, fp.y - 76, Math.PI);
-    benchAt(fp.x - 22, fp.y + 64, 0), benchV(fp.x - 72, fp.y - 22), benchV(fp.x + 56, fp.y - 22);
-    plantAt(fp.x - 58, fp.y - 64);
-    plantAt(fp.x + 34, fp.y - 64);
-    plantAt(fp.x - 58, fp.y + 62);
-    plantAt(fp.x + 34, fp.y + 62);
-    const easelF = ct(fp.x - 124, fp.y + 58, 22, 28, "easel46", { solid: !0, mat: "wood", hp: 40 });
-    const caseF = ct(fp.x - 172, fp.y - 58, 44, 22, "buskerCase46", { solid: !1 });
-    ct(fp.x + 124, fp.y - 46, 60, 30, "stall", { solid: !0, mat: "wood", hp: 120 });
+    PLAZA46.benchF1 = benchAt(fp.x - 104 * FK, fp.y - 8 * FK, 0);
+    PLAZA46.benchF2 = benchAt(fp.x + 60 * FK, fp.y - 8 * FK, Math.PI);
+    PLAZA46.benchF3 = benchAt(fp.x - 10 * FK, fp.y - 76 * FK, Math.PI);
+    benchAt(fp.x - 22 * FK, fp.y + 64 * FK, 0), benchV(fp.x - 72 * FK, fp.y - 22 * FK), benchV(fp.x + 56 * FK, fp.y - 22 * FK);
+    plantAt(fp.x - 58 * FK, fp.y - 64 * FK);
+    plantAt(fp.x + 34 * FK, fp.y - 64 * FK);
+    plantAt(fp.x - 58 * FK, fp.y + 62 * FK);
+    plantAt(fp.x + 34 * FK, fp.y + 62 * FK);
+    const easelF = ct(fp.x - 124 * FK, fp.y + 58 * FK, 22, 28, "easel46", { solid: !0, mat: "wood", hp: 40 });
+    const caseF = ct(fp.x - 172 * FK, fp.y - 58 * FK, 44, 22, "buskerCase46", { solid: !1 });
+    ct(fp.x + 124 * FK, fp.y - 46 * FK, 60, 30, "stall", { solid: !0, mat: "wood", hp: 120 });
     for (const deg of [45, 135, 225, 315]) {
       const a = deg * Math.PI / 180;
-      lamp(fp.x + Math.cos(a) * 72, fp.y + Math.sin(a) * 72)
+      lamp(fp.x + Math.cos(a) * 72 * FK, fp.y + Math.sin(a) * 72 * FK)
     }
-    hedgeRing(fp, 8);
-    planterRing(fp, 4, Math.PI / 4);
-    bollardRing(fp, 8);
-    ct(fp.x - 66, fp.y + 34, 14, 14, "trash", { solid: !0, mat: "metal", hp: 60 });
-    ct(fp.x + 62, fp.y - 30, 14, 14, "trash", { solid: !0, mat: "metal", hp: 60 });
+    // [v47] 둘레 링 소품도 확대된 원둘레에 맞춰 개수를 늘린다.
+    hedgeRing(fp, 20);
+    planterRing(fp, 10, Math.PI / 10);
+    bollardRing(fp, 20);
+    ct(fp.x - 66 * FK, fp.y + 34 * FK, 14, 14, "trash", { solid: !0, mat: "metal", hp: 60 });
+    ct(fp.x + 62 * FK, fp.y - 30 * FK, 14, 14, "trash", { solid: !0, mat: "metal", hp: 60 });
     // 그랜드 광장 — 벤치/화단/사진 프레임/노점/케이스 + 8방향 가로등·링 장식
     PLAZA46.benchG1 = benchAt(gp.x - 100, gp.y - 8, 0);
     PLAZA46.benchG2 = benchAt(gp.x + 56, gp.y - 8, Math.PI);
@@ -379,6 +386,8 @@
     if (init46Done) return;
     init46Done = !0;
     const fp = PLAZA46.fp, gp = PLAZA46.gp, pk = PLAZA46.park;
+    // [v47] 분수 광장 확대(r 80→360)에 맞춰 배우 스폰 좌표를 1.4배로 벌린다.
+    const FK = 1.4;
     const touristPal = () => ({
       uni: ["#c94f4f", "#4f7ec9", "#e8c24a", "#4fae6d", "#d97fa4", "#e8e4da"][a(0, 5)],
       pant: ["#3a4252", "#5a4030", "#2f333b", "#6b6b73"][a(0, 3)],
@@ -402,23 +411,23 @@
     };
     // 분수 광장 — 관광객을 광장 둘레에 넓게 흩뿌린다(가운데만 몰리지 않게)
     for (const [ox, oy] of [[-8, -84], [28, -72], [-88, -20], [76, -20], [-40, 84], [50, 84]])
-      makeTourist(fp.x + ox, fp.y + oy, fp.x, fp.y, fp.x + ox, fp.y + oy);
-    const buskerF = spawn46(fp.x - 150, fp.y - 36, "musician", "busker46", "거리 공연가", { uni: "#3a6a8a", pant: "#2a2f38", hat: "beanie", hatCol: "#c9a24f", gl: null, bag: !1, sbag: !1 }, { speed: 38, noteT: 0, state: "wander" });
+      makeTourist(fp.x + ox * FK, fp.y + oy * FK, fp.x, fp.y, fp.x + ox * FK, fp.y + oy * FK);
+    const buskerF = spawn46(fp.x - 150 * FK, fp.y - 36 * FK, "musician", "busker46", "거리 공연가", { uni: "#3a6a8a", pant: "#2a2f38", hat: "beanie", hatCol: "#c9a24f", gl: null, bag: !1, sbag: !1 }, { speed: 38, noteT: 0, state: "wander" });
     PLAZA46.caseF.busker46 = buskerF;
     plaza46.buskers.push(buskerF);
-    for (const [ax, ay] of [[fp.x - 128, fp.y - 58], [fp.x - 146, fp.y - 6], [fp.x - 118, fp.y + 46], [fp.x - 80, fp.y + 76], [fp.x - 162, fp.y - 24], [fp.x - 136, fp.y + 24], [fp.x - 100, fp.y - 80]])
+    for (const [ax, ay] of [[fp.x - 128 * FK, fp.y - 58 * FK], [fp.x - 146 * FK, fp.y - 6 * FK], [fp.x - 118 * FK, fp.y + 46 * FK], [fp.x - 80 * FK, fp.y + 76 * FK], [fp.x - 162 * FK, fp.y - 24 * FK], [fp.x - 136 * FK, fp.y + 24 * FK], [fp.x - 100 * FK, fp.y - 80 * FK]])
       audience(buskerF, ax, ay);
-    const pickF = spawn46(fp.x + 52, fp.y + 32, "thief", "pickpocket46", "소매치기", { uni: "#2a2a30", pant: "#1d1d22", hat: "beanie", hatCol: "#141418", gl: "#15151b", bag: !1, sbag: !0, sbagCol: "#3a3a42" }, { speed: 104 });
-    pickF.pickCd46 = e(12, 22), pickF.playerCd46 = e(8, 18), pickF.homeSpot46 = { x: fp.x + 52, y: fp.y + 32 };
+    const pickF = spawn46(fp.x + 52 * FK, fp.y + 32 * FK, "thief", "pickpocket46", "소매치기", { uni: "#2a2a30", pant: "#1d1d22", hat: "beanie", hatCol: "#141418", gl: "#15151b", bag: !1, sbag: !0, sbagCol: "#3a3a42" }, { speed: 104 });
+    pickF.pickCd46 = e(12, 22), pickF.playerCd46 = e(8, 18), pickF.homeSpot46 = { x: fp.x + 52 * FK, y: fp.y + 32 * FK };
     plaza46.pickpockets.push(pickF);
-    const painter = spawn46(fp.x - 124, fp.y + 92, "normal", "painter46", "화가", { uni: "#8a6a4a", pant: "#4a3a2c", hat: "beret", hatCol: "#3a5a40", bag: !1, sbag: !1 }, { speed: 36 });
+    const painter = spawn46(fp.x - 124 * FK, fp.y + 92 * FK, "normal", "painter46", "화가", { uni: "#8a6a4a", pant: "#4a3a2c", hat: "beret", hatCol: "#3a5a40", bag: !1, sbag: !1 }, { speed: 36 });
     painter.easel46 = PLAZA46.easelF, plaza46.painters.push(painter);
-    for (const [kx, ky] of [[fp.x - 38, fp.y + 34], [fp.x + 18, fp.y + 66], [fp.x + 96, fp.y + 20]]) {
+    for (const [kx, ky] of [[fp.x - 38 * FK, fp.y + 34 * FK], [fp.x + 18 * FK, fp.y + 66 * FK], [fp.x + 96 * FK, fp.y + 20 * FK]]) {
       const c = spawn46(kx, ky, "normal", "kid46", "어린이", { uni: ["#e8c24a", "#4fae6d", "#4f7ec9"][a(0, 2)], pant: "#5a6b7a", bag: !1, sbag: !1 }, { speed: 86, cs: .48 });
       c.homeSpot46 = { x: kx, y: ky }, plaza46.kids.push(c)
     }
-    const vendF = spawn46(fp.x + 154, fp.y + 20, "vendor", "vendor46", "노점상", { uni: "#e8e4da", apron: !0, pant: "#4a3f35", bag: !1, sbag: !1 }, { speed: 42 });
-    vendF.home = { x: fp.x + 154, y: fp.y + 20, face: Math.PI }, plaza46.vendors.push(vendF);
+    const vendF = spawn46(fp.x + 154 * FK, fp.y + 20 * FK, "vendor", "vendor46", "노점상", { uni: "#e8e4da", apron: !0, pant: "#4a3f35", bag: !1, sbag: !1 }, { speed: 42 });
+    vendF.home = { x: fp.x + 154 * FK, y: fp.y + 20 * FK, face: Math.PI }, plaza46.vendors.push(vendF);
 
     // 그랜드 광장 — 관광객/구경꾼 추가
     for (const [ox, oy] of [[0, -126], [44, -108], [-54, -100], [96, -70], [-90, 20], [80, 30], [-40, 96], [30, 100]])
@@ -450,16 +459,16 @@
     spawnSitter46(PLAZA46.benchG4, "phone46", "스마트폰 보는 사람", { uni: "#4fae6d", pant: "#2a2f38", hat: null, gl: null, bag: !1, sbag: !1 }, Math.PI / 2);
     // 출근/퇴근/점심시간 직장인 — 광장 주변을 서성이거나 전화 통화
     for (const [ox, oy, beh, nm] of [
-      [fp.x + 34, fp.y + 120, "normal", "점심시간 직장인"],
-      [fp.x - 130, fp.y + 122, "phone", "통화 중인 직장인"],
+      [fp.x + 34 * FK, fp.y + 120 * FK, "normal", "점심시간 직장인"],
+      [fp.x - 130 * FK, fp.y + 122 * FK, "phone", "통화 중인 직장인"],
       [gp.x + 74, gp.y + 94, "normal", "퇴근길 직장인"]
     ]) {
       const c = spawn46(ox, oy, beh, "office46", nm, { uni: ["#3a4252", "#2f333b", "#4a4a52"][a(0, 2)], pant: "#2a2f38", trim: "#e8e4da", bag: !1, sbag: !0, sbagCol: "#3a2e24", gl: null }, { speed: 54 });
       plaza46.offices.push(c)
     }
     // 비둘기에게 모이를 주는 노인 + 비둘기 떼 — 강변에서 분수 광장 옆으로 옮겼다.
-    const feedSpot = { x: fp.x + 214, y: fp.y + 2 };
-    const feeder = spawn46(fp.x + 188, fp.y + 6, "normal", "feeder46", "비둘기에게 먹이 주는 노인", { hair: "#d8d8d0", uni: "#6a5a48", pant: "#4a4038", hat: null, gl: "#2a2a30", bag: !1, sbag: !0, sbagCol: "#8a6a3a" }, { speed: 24, cs: .66 });
+    const feedSpot = { x: fp.x + 214 * FK, y: fp.y + 2 * FK };
+    const feeder = spawn46(fp.x + 188 * FK, fp.y + 6 * FK, "normal", "feeder46", "비둘기에게 먹이 주는 노인", { hair: "#d8d8d0", uni: "#6a5a48", pant: "#4a4038", hat: null, gl: "#2a2a30", bag: !1, sbag: !0, sbagCol: "#8a6a3a" }, { speed: 24, cs: .66 });
     feeder.feedSpot46 = feedSpot, feeder.feedCd46 = e(1.5, 4), feeder.feedPulse46 = 0;
     plaza46.feeder = feeder;
     for (let i = 0; i < 10; i++) {
@@ -467,10 +476,10 @@
       plaza46.pigeons.push(AN[AN.length - 1])
     }
     // 분수 광장 쪽에도 작은 비둘기 무리
-    for (let i = 0; i < 5; i++) spawnPigeon46(fp.x + 132 + e(-26, 26), fp.y + 44 + e(-20, 20));
+    for (let i = 0; i < 5; i++) spawnPigeon46(fp.x + 132 * FK + e(-26, 26), fp.y + 44 * FK + e(-20, 20));
     for (let i = 0; i < 4; i++) spawnPigeon46(gp.x - 90 + e(-30, 30), gp.y + 86 + e(-18, 18));
     // 산책 조깅 — 기존 행동 재사용
-    for (const [jx, jy] of [[fp.x - 220, fp.y - 80], [fp.x + 20, fp.y - 150], [gp.x + 160, gp.y - 10]]) {
+    for (const [jx, jy] of [[fp.x - 220 * FK, fp.y - 80 * FK], [fp.x + 20 * FK, fp.y - 150 * FK], [gp.x + 160, gp.y - 10]]) {
       const c = Gl(jx, jy, "jogger");
       c.role = "jogger46", c.nm = "조깅하는 사람";
       plaza46.kids.push(c)

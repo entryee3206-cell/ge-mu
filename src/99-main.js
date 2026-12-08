@@ -263,7 +263,7 @@
                 for (let e = 26 * Math.ceil(t.y / 26); e < t.y + t.h; e += 26) B.moveTo(t.x, e), B.lineTo(t.x + t.w, e);
           B.stroke(), B.strokeStyle = "#9a978c", B.lineWidth = 2, B.beginPath();
           for (const t of et) n(t.x, t.y, t.w, t.h) && ("b" === t.curb ? (B.moveTo(t.x, t.y + t.h), B.lineTo(t.x + t.w, t.y + t.h)) : "t" === t.curb ? (B.moveTo(t.x, t.y), B.lineTo(t.x + t.w, t.y)) : "r" === t.curb ? (B.moveTo(t.x + t.w, t.y), B.lineTo(t.x + t.w, t.y + t.h)) : (B.moveTo(t.x, t.y), B.lineTo(t.x, t.y + t.h)));
-          B.stroke(), B.fillStyle = "#c8a83a";
+          B.stroke(), drawStreetDetail96(W, I, L, D), B.fillStyle = "#c8a83a";
           for (const t of at) n(t.x, t.y, t.w, t.h) && B.fillRect(t.x, t.y, t.w, t.h);
           B.fillStyle = "rgba(240,240,235,.85)";
           for (const t of lt)
@@ -389,7 +389,8 @@
             for (const tr of EXP.trees) {
               const rr = tr.r;
               if (!n(tr.x - rr - 2, tr.y - rr - 2, rr * 2 + 4, rr * 2 + 4)) continue;
-              B.fillStyle = "rgba(0,0,0,.16)", B.beginPath(), B.ellipse(tr.x + 2, tr.y + 3, rr * .8, rr * .5, 0, 0, 6.2832), B.fill();
+              const _so96 = shadowVec96(.55);
+              B.fillStyle = "rgba(0,0,0,.16)", B.beginPath(), B.ellipse(tr.x + _so96.x, tr.y + _so96.y, rr * .8, rr * .5, 0, 0, 6.2832), B.fill();
               B.fillStyle = "#4a7334", B.beginPath(), B.arc(tr.x, tr.y, rr, 0, 6.2832), B.fill();
               B.fillStyle = "#6f9e4e", B.beginPath(), B.arc(tr.x - rr * .25, tr.y - rr * .25, rr * .55, 0, 6.2832), B.fill();
             }
@@ -430,14 +431,15 @@
               if (EXP.noSignals[i + "," + r]) continue;
               const s = tn(t, n, !1),
                 f = tn(t, n, !0);
-              // [v30] 실제 신호등 배치 — 각 접근로의 far-side 우측 코너에 헤드 1기(총 4기),
-              // 마스트 암이 도로 위까지 뻗어 접근 차량 정면에 보인다.
-              An(i - _ - 14, r + _ + 14, i, r, "v", s), An(i + _ + 14, r - _ - 14, i, r, "v", s),
-              An(i + _ + 14, r + _ + 14, i, r, "h", f), An(i - _ - 14, r - _ - 14, i, r, "h", f);
-              const c = "green" === f,
-                h = "green" === s,
-                y = 80;
-              Wn(i + y - 6, r - _ - 16, c), Wn(i - y + 6, r + _ + 16, c), Wn(i + _ + 16, r + y - 6, h), Wn(i - _ - 16, r - y + 6, h)
+              // [v48] 2D 탑다운 신호등 — 코너에 붙은 소형 3구 헤드(긴 마스트 암 제거).
+              //   횡단보도를 100px 밖으로 물려 교차로 박스를 넓혔다.
+              const sc = _ + U - 8;
+              trafficHead96(i - sc, r + sc, i, r, s), trafficHead96(i + sc, r - sc, i, r, s),
+              trafficHead96(i + sc, r + sc, i, r, f), trafficHead96(i - sc, r - sc, i, r, f);
+              const cc = "green" === f,
+                hh = "green" === s;
+              walkSignal96(i + sc, r + 101, cc), walkSignal96(i - sc, r - 101, cc),
+              walkSignal96(i + 101, r + sc, hh), walkSignal96(i - 101, r - sc, hh);
             }
           // [v41] 새 교통지점 — 원형/타원 교차로(분수·기념비·정원) + 광장.
           {
@@ -476,7 +478,7 @@
               B.fillStyle = "#d8d4c8", B.beginPath(), B.arc(p.x, p.y, p.r, 0, 6.2832), B.fill();
               B.strokeStyle = "#b4afa2", B.lineWidth = 3, B.beginPath(), B.arc(p.x, p.y, p.r - 4, 0, 6.2832), B.stroke();
               // [v44] 광장 전체 석재 타일 포장 — 분수/장식보다 먼저 깔린다.
-              if ("fountain" === p.type || "grand" === p.type) drawPlazaGround46(p);
+              if ("grand" === p.type) drawPlazaGround46(p);
               if ("grand" === p.type) {
                 // 큰 광장 — 동심원 포장 + 방사선 + 대형 분수 + 가로수 링
                 B.strokeStyle = "#b4afa2", B.lineWidth = 2;
@@ -499,6 +501,9 @@
                   B.fillStyle = "#4a7334", B.beginPath(), B.arc(tx, ty, 8, 0, 6.2832), B.fill();
                   B.fillStyle = "#6f9e4e", B.beginPath(), B.arc(tx - 2, ty - 2, 4.5, 0, 6.2832), B.fill()
                 }
+              } else if ("fountain" === p.type && p.r > 200) {
+                // [v46/v47] 북서쪽 분수 광장 전체 — 사진처럼 실제 도시 광장 (확대된 대형 광장만)
+                drawNWFountainPlaza44(p);
               } else if ("garden" === p.type) {
                 green(p.x, p.y, p.r * .6, p.r * .6);
                 B.fillStyle = "#4a7334", B.beginPath(), B.arc(p.x - 8, p.y - 4, 12, 0, 6.2832), B.fill();
@@ -700,9 +705,9 @@
                 i.doorRect && (Bn(i), On(i)), Dn()
               } else if ("flat" === i.style) En(i, n), Dn();
           else {
-            B.fillStyle = "rgba(0,0,0,.18)", B.fillRect(i.x + 7, i.y + 9, i.w, i.h);
+            shadeRect96(i.x, i.y, i.w, i.h, .2, 1);
             const t = i.w >= i.h;
-            if (B.fillStyle = i.roofCol || "#8a8a90", B.fillRect(i.x, i.y, i.w, i.h), B.fillStyle = "rgba(0,0,0,.13)", t ? B.fillRect(i.x, i.y, i.w, i.h / 2) : B.fillRect(i.x, i.y, i.w / 2, i.h), B.fillStyle = "rgba(255,255,255,.07)", t ? B.fillRect(i.x, i.y + i.h / 2, i.w, i.h / 2) : B.fillRect(i.x + i.w / 2, i.y, i.w / 2, i.h), B.strokeStyle = "rgba(0,0,0,.16)", B.lineWidth = 1, B.beginPath(), t)
+            if (B.fillStyle = i.roofCol || "#8a8a90", B.fillRect(i.x, i.y, i.w, i.h), roofPattern96() && (B.fillStyle = roofPattern96(), B.fillRect(i.x, i.y, i.w, i.h)), B.fillStyle = "rgba(0,0,0,.13)", t ? B.fillRect(i.x, i.y, i.w, i.h / 2) : B.fillRect(i.x, i.y, i.w / 2, i.h), B.fillStyle = "rgba(255,255,255,.07)", t ? B.fillRect(i.x, i.y + i.h / 2, i.w, i.h / 2) : B.fillRect(i.x + i.w / 2, i.y, i.w / 2, i.h), B.strokeStyle = "rgba(0,0,0,.16)", B.lineWidth = 1, B.beginPath(), t)
               for (let t = i.x + 12; t < i.x + i.w - 4; t += 13) B.moveTo(t, i.y + 3), B.lineTo(t, i.y + i.h / 2 - 3), B.moveTo(t, i.y + i.h / 2 + 3), B.lineTo(t, i.y + i.h - 3);
             else
               for (let t = i.y + 12; t < i.y + i.h - 4; t += 13) B.moveTo(i.x + 3, t), B.lineTo(i.x + i.w / 2 - 3, t), B.moveTo(i.x + i.w / 2 + 3, t), B.lineTo(i.x + i.w - 3, t);
@@ -817,7 +822,7 @@
           const a = Ua.x > Yt.x - 60;
           let l = a ? Math.max(kn(), .82) : kn();
           if (!(l <= .02)) {
-            if (wn.width === E.width && wn.height === E.height || (wn.width = E.width, wn.height = E.height), Sn.setTransform(1, 0, 0, 1, 0, 0), Sn.globalCompositeOperation = "source-over", Sn.clearRect(0, 0, wn.width, wn.height), Sn.fillStyle = "rgba(10,14,38," + l + ")", Sn.fillRect(0, 0, wn.width, wn.height), Sn.globalCompositeOperation = "destination-out", Ua.dead || Ua.veh ? Ua.veh && Pn(t, e, Ua.veh.x, Ua.veh.y, 115, .5) : (Pn(t, e, Ua.x, Ua.y, Ua.flash45 ? 255 : 135, Ua.flash45 ? .92 : .62), Ua.flash45 && Pn(t, e, Ua.x + Math.cos(Ua.ang) * 130, Ua.y + Math.sin(Ua.ang) * 130, 165, .8)), a)
+            if (wn.width === E.width && wn.height === E.height || (wn.width = E.width, wn.height = E.height), Sn.setTransform(1, 0, 0, 1, 0, 0), Sn.globalCompositeOperation = "source-over", Sn.clearRect(0, 0, wn.width, wn.height), Sn.fillStyle = nightTint96(l), Sn.fillRect(0, 0, wn.width, wn.height), Sn.globalCompositeOperation = "destination-out", Ua.dead || Ua.veh ? Ua.veh && Pn(t, e, Ua.veh.x, Ua.veh.y, 115, .5) : (Pn(t, e, Ua.x, Ua.y, Ua.flash45 ? 255 : 135, Ua.flash45 ? .92 : .62), Ua.flash45 && Pn(t, e, Ua.x + Math.cos(Ua.ang) * 130, Ua.y + Math.sin(Ua.ang) * 130, 165, .8)), a)
               for (const a of Jt) Pn(t, e, a.x + 90, a.y, 170, .7);
             for (const a of Gt) Pn(t, e, a.x, a.y, 165, .9);
             for (const a of it) {
@@ -832,6 +837,7 @@
             B.setTransform(1, 0, 0, 1, 0, 0), B.drawImage(wn, 0, 0)
           }
         }(r, s),
+        atmosphere96(),
         function() {
           if (B.setTransform(O, 0, 0, O, 0, 0), Ua.hurtT > 0 && (B.fillStyle = "rgba(180,40,30," + 1.4 * Ua.hurtT + ")", B.fillRect(0, 0, H, z)),
           // [v38] 피격 방향 지시 플래시 — 공격원 쪽 화면 가장자리로 붉게 번진다.

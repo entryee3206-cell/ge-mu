@@ -65,6 +65,11 @@
   function Dn() {}
 
   function qn(e) {
+    // [v48] 자전거가 아닌 모든 차량은 새 탑다운 차량 렌더로 통일한다(아래 기존 코드는 미도달).
+    if ("bike" !== e.kind) {
+      B.save(), B.translate(e.x, e.y), B.rotate(e.ang), carGfx96(e), B.restore();
+      return
+    }
     if (B.save(), B.translate(e.x, e.y), B.rotate(e.ang), "bike" === e.kind) return B.strokeStyle = "#2a2e36", B.lineWidth = 3, B.beginPath(), B.moveTo(-e.L / 2, 0), B.lineTo(e.L / 2, 0), B.stroke(), B.fillStyle = "#1a1d22", f(B, -e.L / 2 - 1.5, -1.6, 9, 3.2, 1.6), B.fill(), f(B, e.L / 2 - 7.5, -1.6, 9, 3.2, 1.6), B.fill(), e.flashT > 0 && (B.fillStyle = "rgba(255,120,60,.4)", f(B, -e.L / 2 - 2, -e.Wd / 2 - 2, e.L + 4, e.Wd + 4, 5), B.fill()), B.restore(), void("player" === e.driver && function(e) {
       const a = "bike" === e.kind;
       B.save(), B.translate(e.x, e.y), B.rotate(e.ang);

@@ -1480,7 +1480,7 @@
   }
 
   function En(e, a) {
-    B.fillStyle = "rgba(0,0,0,.2)", B.fillRect(e.x + 7, e.y + 9, e.w, e.h), B.fillStyle = e.roofCol, B.fillRect(e.x, e.y, e.w, e.h), B.fillStyle = "rgba(255,255,255,.1)", B.fillRect(e.x + 7, e.y + 7, e.w - 14, e.h - 14), B.strokeStyle = "rgba(30,28,30,.55)", B.lineWidth = 6, B.strokeRect(e.x + 3, e.y + 3, e.w - 6, e.h - 6), B.strokeStyle = "rgba(255,255,255,.22)", B.lineWidth = 1.4, B.strokeRect(e.x + 6.5, e.y + 6.5, e.w - 13, e.h - 13);
+    shadeRect96(e.x, e.y, e.w, e.h, .22, 1), B.fillStyle = e.roofCol, B.fillRect(e.x, e.y, e.w, e.h), roofPattern96() && (B.fillStyle = roofPattern96(), B.fillRect(e.x, e.y, e.w, e.h)), B.fillStyle = "rgba(255,255,255,.1)", B.fillRect(e.x + 7, e.y + 7, e.w - 14, e.h - 14), B.strokeStyle = "rgba(30,28,30,.55)", B.lineWidth = 6, B.strokeRect(e.x + 3, e.y + 3, e.w - 6, e.h - 6), B.strokeStyle = "rgba(255,255,255,.22)", B.lineWidth = 1.4, B.strokeRect(e.x + 6.5, e.y + 6.5, e.w - 13, e.h - 13);
     // [v42] 옥상 통풍구/에어컨/환풍기(라디오처럼 보이던 상자) 데코를 모두 제거했다.
     // 지붕은 이제 외곽 파라펫과 은은한 타일 결만 남는다.
     B.strokeStyle = "rgba(255,255,255,.055)", B.lineWidth = 1;

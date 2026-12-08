@@ -233,16 +233,16 @@
   for (const t of N)
     for (const e of $)
       for (const a of [-1, 1]) lt.push({
-        x: t - _ + 5,
-        y: e + 71 * a,
-        w: 120,
-        h: 21,
+        x: t - _,
+        y: e + 100 * a,
+        w: 130,
+        h: 24,
         vert: !1
       }), lt.push({
-        x: t + 71 * a,
-        y: e - _ + 5,
-        w: 21,
-        h: 120,
+        x: t + 100 * a,
+        y: e - _,
+        w: 24,
+        h: 130,
         vert: !0
       });
   const it = [],
