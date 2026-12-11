@@ -697,8 +697,8 @@
         // 주차차량·가구에 가려 전부 실패해 문 앞(사실상 구석)에 서 있던 직원 문제 제거
         for (const dist of [90, 150, 230]) {
           for (const d of [0, .55, -.55, 1.1, -1.1]) {
-            const fx = l(out.x + dist * Math.cos(i + d), 40, 3760),
-              fy = l(out.y + dist * Math.sin(i + d), 40, 2960);
+            const fx = l(out.x + dist * Math.cos(i + d), 40, 7560),
+              fy = l(out.y + dist * Math.sin(i + d), 40, 3740);
             // [v29] 탈출 지점도 플레이어 180px 이내 기피 — 문 밖이 곧 위협 앞이면 다른 후보
             if (!oe[ye(fx, fy)[1] * te + ye(fx, fy)[0]] && !buildingAt(fx, fy) && (Ua.dead || Math.hypot(Ua.x - fx, Ua.y - fy) > 180)) {
               // [v23] 몸 너비로 직선이 뚫리는 후보를 우선 선택 — 가구·카운터 사이
@@ -724,8 +724,8 @@
     }
     if (!r) {
       for (const e of [0, .7, -.7, 1.4, -1.4, Math.PI]) {
-        const a = l(t.x + 260 * Math.cos(i + e), 40, 3760),
-          o = l(t.y + 260 * Math.sin(i + e), 40, 2960),
+        const a = l(t.x + 260 * Math.cos(i + e), 40, 7560),
+          o = l(t.y + 260 * Math.sin(i + e), 40, 3740),
           n = ye(a, o);
         if (!oe[n[1] * te + n[0]] && !buildingAt(a, o)) {
           // [v23] 직선 동선이 뚫리는 후보 우선 — 벽 반대편 후보로 직진해 비끼는 것 방지
@@ -745,8 +745,8 @@
       r || (r = rF)
     }
     if (!r) for (const e of [0, .7, -.7, 1.4, -1.4, Math.PI]) {
-      const a = l(t.x + 260 * Math.cos(i + e), 40, 3760),
-        o = l(t.y + 260 * Math.sin(i + e), 40, 2960),
+      const a = l(t.x + 260 * Math.cos(i + e), 40, 7560),
+        o = l(t.y + 260 * Math.sin(i + e), 40, 3740),
         n = ye(a, o);
       if (!oe[n[1] * te + n[0]]) {
         r = {
@@ -1624,10 +1624,10 @@
       let o, n;
       if (Math.random() < .5) {
         const t = $[a(0, $.length - 1)];
-        o = e(100, 3700), n = t + (Math.random() < .5 ? -1 : 1) * (_ + e(4, 26))
+        o = e(140, 7460), n = t + (Math.random() < .5 ? -1 : 1) * (_ + e(4, 26))
       } else {
         const t = N[a(0, N.length - 1)];
-        n = e(100, 2900), o = t + (Math.random() < .5 ? -1 : 1) * (_ + e(4, 26))
+        n = e(140, 3655), o = t + (Math.random() < .5 ? -1 : 1) * (_ + e(4, 26))
       }
       const i = Math.hypot(o - Ua.x, n - Ua.y);
       if (i > t && i < l) return {

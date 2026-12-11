@@ -96,6 +96,9 @@
   function roadPattern96() {
     if (void 0 !== _asphalt96) return _asphalt96;
     _asphalt96 = makePattern96(96, (c, s) => {
+      // [v48] 불투명 타일 — 도로가 겹치는 교차로에서 패턴이 두 번 그려져
+      //   사거리만 새까맣게 보이던 문제를 없앤다(같은 바탕색 위에 노이즈만 얹음).
+      c.fillStyle = "#6e6e72", c.fillRect(0, 0, s, s);
       let st = 0x51ed27 >>> 0;
       const rnd = () => (st = (Math.imul(st, 1664525) + 1013904223) >>> 0) / 4294967296;
       for (let i = 0; i < 260; i++) {
@@ -117,6 +120,7 @@
   function walkPattern96() {
     if (void 0 !== _walk96) return _walk96;
     _walk96 = makePattern96(64, (c, s) => {
+      c.fillStyle = "#c8c4ba", c.fillRect(0, 0, s, s); // [v48] 교차 보도 겹침 색 통일
       let st = 0x2f6e2b1 >>> 0;
       const rnd = () => (st = (Math.imul(st, 1664525) + 1013904223) >>> 0) / 4294967296;
       c.fillStyle = "rgba(255,255,255,.045)";
@@ -168,24 +172,7 @@
       if (!vis(r.x, r.y, r.w, r.h)) continue;
       let seed = (Math.imul(r.x | 0, 73856093) ^ Math.imul(r.y | 0, 19349663) ^ Math.imul(r.w | 0, 83492791) ^ ((i + 1) * 2654435761)) >>> 0;
       const rnd = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
-      const horiz = r.w > r.h;
-      if (horiz && r.w > 90) {
-        const cy = r.y + r.h / 2;
-        B.fillStyle = "rgba(36,38,44,.06)";
-        B.fillRect(r.x + 6, cy - r.h * .24 - 2, r.w - 12, 5);
-        B.fillRect(r.x + 6, cy + r.h * .24 - 2, r.w - 12, 5)
-      } else if (!horiz && r.h > 90) {
-        const cx = r.x + r.w / 2;
-        B.fillStyle = "rgba(36,38,44,.06)";
-        B.fillRect(cx - r.w * .24 - 2, r.y + 6, 5, r.h - 12);
-        B.fillRect(cx + r.w * .24 - 2, r.y + 6, 5, r.h - 12)
-      }
-      for (let k = 0; k < 2; k++) {
-        const pw = 8 + rnd() * Math.min(30, r.w * .3), ph = 6 + rnd() * Math.min(20, r.h * .3),
-          px = r.x + rnd() * Math.max(1, r.w - pw), py = r.y + rnd() * Math.max(1, r.h - ph);
-        B.fillStyle = rnd() < .5 ? "rgba(28,28,32,.10)" : "rgba(132,130,122,.08)";
-        B.beginPath(), B.ellipse(px + pw / 2, py + ph / 2, pw / 2, ph / 2, rnd() * 3, 0, t), B.fill()
-      }
+      // [v48] 타이어 자국/회색 패치 제거 — 도로 위 끊긴 회색 조각처럼 보이던 잔여물.
       B.strokeStyle = "rgba(28,28,32,.15)", B.lineWidth = 1, B.beginPath();
       let cx0 = r.x + r.w * (.2 + rnd() * .6), cy0 = r.y + r.h * (.2 + rnd() * .6);
       B.moveTo(cx0, cy0);

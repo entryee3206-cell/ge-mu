@@ -184,14 +184,17 @@
         i = 0,
         r = null;
       do {
+        // [v48] 무리(행아웃) 장소 — 새 도시의 무작위 블록 내부 / 상업 코어 / 공원·놀이터
         const t = Math.random();
-        if (t < .42) {
-          const t = Ht[a(0, Ht.length - 1)];
-          o = e(t.x + 60, t.x + t.w - 60), n = e(t.y + 50, t.y + t.h - 50)
-        } else if (t < .78) o = e(2540, 3300), n = e(1700, 2460);
-        else {
-          const t = a(0, 3);
-          0 === t ? (o = e(1575, 2185), n = Dt + e(30, 62)) : 1 === t ? (o = e(1575, 2185), n = 2435 - e(30, 62)) : 2 === t ? (o = Ot + e(30, 62), n = e(2005, 2355)) : (o = 2245 - e(30, 62), n = e(2005, 2355))
+        if (t < .5) {
+          const b = CITY48.blocks[a(0, CITY48.blocks.length - 1)];
+          o = e(b.x + 50, b.x + b.w - 50), n = e(b.y + 40, b.y + b.h - 40)
+        } else if (t < .82) {
+          o = e(2500, 5100), n = e(1250, 2550)
+        } else {
+          const parks = CITY48.blocks.filter(b => "park" === b.use || "play" === b.use);
+          const b = parks[a(0, parks.length - 1)];
+          o = e(b.x + 30, b.x + b.w - 30), n = e(b.y + 30, b.y + b.h - 30)
         }
         if (i++, Xo(o, n) && (r = {
             x: o,
@@ -485,7 +488,8 @@
           }
           break
         }
-    "h" === a.axis ? a.dir > 0 && t.x > 3730 ? t.x = 70 : a.dir < 0 && t.x < 70 && (t.x = 3730) : a.dir > 0 && t.y > 2930 ? t.y = 70 : a.dir < 0 && t.y < 70 && (t.y = 2930), u && Math.abs(t.v) < 5 && t.honkT <= 0 && Math.random() < .2 * e && (L.horn(), t.honkT = 3)
+    // [v48] 차량 AI 랩 경계 — 새 북부 도시(7600×3795) 전체를 돈다.
+    "h" === a.axis ? a.dir > 0 && t.x > 7460 ? t.x = 140 : a.dir < 0 && t.x < 140 && (t.x = 7460) : a.dir > 0 && t.y > CITY48.NORTH - 140 ? t.y = 140 : a.dir < 0 && t.y < 140 && (t.y = CITY48.NORTH - 140), u && Math.abs(t.v) < 5 && t.honkT <= 0 && Math.random() < .2 * e && (L.horn(), t.honkT = 3)
   }
 
   function rn(t, a) {

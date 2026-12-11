@@ -15,7 +15,11 @@
       RIVER_Y1 = 4205,
       RIVER_CY = (RIVER_Y0 + RIVER_Y1) / 2,
       BRIDGE_W = 220;
-    const BRIDGES = [1400, 3400, 5400].map(x => ({ x: x, y: RIVER_Y0, w: BRIDGE_W, h: RIVER_Y1 - RIVER_Y0 }));
+    // [v48] 중앙 대로(x=3800)와 동쪽 이면도로(x=5100)에 교량을 둔다.
+    const BRIDGES = [
+      { x: 3800, y: RIVER_Y0, w: 220, h: RIVER_Y1 - RIVER_Y0 },
+      { x: 5100, y: RIVER_Y0, w: 150, h: RIVER_Y1 - RIVER_Y0 }
+    ];
 
     // 결정적 난수 — 새로고침마다 도시가 바뀌지 않게
     let seed = 0x2f6e2b1 >>> 0;
@@ -35,9 +39,8 @@
 
     const minorRoads = [], minorCross = [], landmarks = [];
     const plazas = [], trees = [];
-    const roundabouts = [
-      { x: 5400, y: 1500, r: 112, type: "monument" }               // 북동
-    ];
+    // [v48] 북부 재설계 — 원형교차로는 두지 않는다(교차점은 모두 직선 신호 교차로).
+    const roundabouts = [];
     const noSignals = {};
     for (const r of roundabouts) noSignals[r.x + "," + r.y] = 1;
 
@@ -135,31 +138,15 @@
       occupied.push({ x: x, y: y, w: w, h: h });
       return b;
     }
-    landmark(2515, 1615, 340, 160, "#c8c0b0", "시립미술관", "museum", "#ddd8cc", 70);
-    landmark(4515, 1655, 620, 560, "#7a8a5a", "시립 스타디움", "stadium", "#5f7a4f", 90);
-    // [v41d] 북동 추가 랜드마크 — 도서관 / 중앙시장
-    landmark(5540, 1650, 430, 320, "#b0a88a", "시립도서관", "library", "#e2dccc", 70);
-    landmark(6580, 1660, 340, 300, "#b58a5a", "중앙시장", "market", "#e6d6b8", 80);
+    // [v48] 랜드마크는 3단계(건물)에서 새 블록에 맞춰 배치한다.
 
     // ---- 광장 (건물 배치 전에 정의) --------------------------------------
-    plazas.push(
-      { x: 7050, y: 1850, r: 88, type: "garden" },
-      // [v47] 북서 분수 광장 — 블록(1495..2305 × 2695..3605)의 남쪽을 가득 채우는
-      //   대형 원형 광장. r=360이면 생성 건물·골목이 모두 비켜서고, 북쪽 원도심
-      //   주택 열(…2885) 바로 아래까지 닿는다.
-      { x: 1900, y: 3245, r: 360, type: "fountain" },
-      { x: 4550, y: 3350, r: 78, type: "garden" },
-      { x: 7047, y: 950, r: 92, type: "fountain" }, // 북동 공원 중앙광장
-      { x: 4050, y: 1000, r: 70, type: "garden" },   // 북동 포켓파크
-      { x: 3800, y: 3000, r: 130, type: "grand" }    // 지도 중앙 원형광장(교차로 제거 후)
-    );
-    // 북동 공원 — 십자 산책로 + 연못
+    // [v48] 북부 재설계 — 광장은 두지 않는다. 공원/놀이터는 CITY48 블록 용도로 만든다.
+    //   기존 분수 광장/그랜드 광장 배우·연출(46/95)은 이 빈 목록을 보고 스스로 쉰다.
+    // 북동 공원 — 연못(지형)만 유지하고, 십자 산책로는 3단계에서 새 공원 블록에 놓는다.
     const nePark = {
-      x: 6495, y: 495, w: 1105, h: 910,
-      paths: [
-        { x: 6535, y: 926, w: 1025, h: 46 },
-        { x: 7012, y: 535, w: 46, h: 830 }
-      ],
+      x: 6354, y: 574, w: 1246, h: 581,
+      paths: [],
       pond: { x: 6760, y: 760, rx: 105, ry: 62 }
     };
 
@@ -287,39 +274,9 @@
       }
     }
 
-    // NW 원도심은 그대로. 새 지구만 격자 간격으로 결을 다르게 준다(골목은 일직선 정렬).
-    // NE — 조밀 격자(세로 300 / 가로 320)
-    genDistrict(3800, W, 0, 3000, 300, 320, roofPal[0], 0.08);
-    // SW 강북 띠 — 가로 골목만(280)
-    genDistrict(0, 3800, 3000, RIVER_Y0, 0, 280, roofPal[1], 0.10);
-    // SE 강북 띠 — 세로 골목만(300)
-    genDistrict(3800, W, 3000, RIVER_Y0, 300, 0, roofPal[2], 0.10);
-
-    // [v41d] 아래 도시는 비운다 — 강 남쪽에는 도로·건물을 만들지 않는다(초지).
-    //  (강변 산책로/오버룩만 유지)
-
-    // [v41d] 북동 정원 — 대로변 가로수 + 공원 내부 수목
-    for (const x of [4250, 5400, 6300])
-      for (let y = 140; y < 2920; y += 170) {
-        if ($.some(hy => Math.abs(y - hy) < 120)) continue;
-        if (roundabouts.some(r => Math.hypot(x - r.x, y - r.y) < (r.rx || r.r) + 40)) continue;
-        trees.push({ x: x - 88, y: y, r: 5 + rnd() * 2.5 }, { x: x + 88, y: y, r: 5 + rnd() * 2.5 });
-      }
-    for (const y of [400, 1500, 2600])
-      for (let x = 3900; x < 7500; x += 170) {
-        if (N.some(nx => Math.abs(x - nx) < 120)) continue;
-        if (roundabouts.some(r => Math.hypot(x - r.x, y - r.y) < (r.rx || r.r) + 40)) continue;
-        trees.push({ x: x, y: y - 88, r: 5 + rnd() * 2.5 }, { x: x, y: y + 88, r: 5 + rnd() * 2.5 });
-      }
-    for (let gy = 560; gy < 1360; gy += 110)
-      for (let gx = 6570; gx < 7560; gx += 115) {
-        const x = gx + (rnd() - .5) * 26, y = gy + (rnd() - .5) * 26;
-        if (Math.hypot(x - 7047, y - 950) < 112) continue;
-        if (((x - 6760) / 120) ** 2 + ((y - 760) / 78) ** 2 < 1) continue;
-        if (x > 7010 && x < 7075) continue;
-        if (y > 915 && y < 982) continue;
-        trees.push({ x: x, y: y, r: 5 + rnd() * 2.5 });
-      }
+    // [v48] 기존 확장 지구의 절차 생성 건물·골목·가로수는 전부 제거했다.
+    //   새 북부 격자는 src/24-city48.js가 만들고, 건물은 3단계에서 새 블록에만 놓는다.
+    //   남쪽 초지(y>4205)는 그대로 비워 둔다.
     // ---- 굴곡 강 + 수변(잔디/모래/산책로) --------------------------------
     // 중심선: 완만한 두 사인파(진폭 42). 폭도 74..88로 완만히 넓고 좁아진다.
     // 수변 총 폭(강+모래+잔디+산책로) = 최대 88+70=158 < 205(강 띠 반폭) → 도로 침범 없음.
@@ -368,23 +325,14 @@
       const yc = riverCenter(x), w = riverHalf(x);
       lamps.push({ x: x, y: yc - (w + 58) }, { x: x, y: yc + (w + 58) });
     }
-    // 강변/산책로 가로수
-    for (let x = 110; x < W - 110; x += 190) {
-      if (BRIDGES.some(b => Math.abs(x - b.x) < 180)) continue;
-      const yc = riverCenter(x), w = riverHalf(x), jx = x + (rnd() - .5) * 40;
-      trees.push({ x: jx, y: yc - (w + 42), r: 6 + rnd() * 3 });
-      trees.push({ x: jx, y: yc + (w + 42), r: 6 + rnd() * 3 });
-    }
-    for (const is of river.islands) trees.push({ x: is.x + (rnd() - .5) * 12, y: is.y, r: 6.5 });
-    // 강과 만나는 비-다리 도로 끝 — 강변 광장(오버룩)으로 마무리한다.
+    // [v48] 강변 가로수/오버룩 — 교량이 없는 2500 이면도로 끝은 전망광장으로 마무리.
     const bridgeXs = new Set(BRIDGES.map(b => b.x)), overlooks = [];
     for (const nx of N) {
       if (bridgeXs.has(nx)) continue;
-      const yc = riverCenter(nx), w = riverHalf(nx);
+    }
+    {
+      const nx = 2500, yc = riverCenter(nx), w = riverHalf(nx);
       overlooks.push({ x: nx, y: yc - (w + 58), dir: -1, w: w });
-      overlooks.push({ x: nx, y: yc + (w + 58), dir: 1, w: w });
-      trees.push({ x: nx - 52, y: yc - (w + 58), r: 5.5 }, { x: nx + 52, y: yc - (w + 58), r: 5.5 });
-      trees.push({ x: nx - 52, y: yc + (w + 58), r: 5.5 }, { x: nx + 52, y: yc + (w + 58), r: 5.5 });
     }
 
 
@@ -420,6 +368,9 @@
     const bridgeClear = BRIDGES.map(b => ({
       x: b.x - 70, y: RIVER_Y0 - 245, w: 140, h: (RIVER_Y1 - RIVER_Y0) + 490
     }));
+
+    // [v48] 검수/2단계 수목 — 가로수·공원·공터·마당 나무 (충돌 없는 시각 요소)
+    for (const tr of CITY48.trees) trees.push(tr);
 
     return {
       W: W, H: H,

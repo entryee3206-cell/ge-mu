@@ -206,6 +206,7 @@
 
   // ---- 광장 장식(강변 전구/깃발, 분수 주변 꽃잎) ---------------------------
   function drawPlazaDecor46() {
+    if (!EXP.plazas.length) return; // [v48] 새 북부 도시에는 광장이 없다
     const plazas = [PLAZA46.fp, PLAZA46.gp, PLAZA46.park].filter(Boolean),
       night = kn() > .15;
     // [v44] 강변 페스티벌(전구/깃발) 삭제 — 광장 연출은 광장 안에서만.
@@ -255,7 +256,8 @@
   }
 
   // ---- 광장 소품 -----------------------------------------------------------
-  {
+  // [v48] 새 북부 도시는 광장을 두지 않는다 — 소품/배우 생성도 함께 쉰다.
+  if (EXP.plazas.length) {
     const fp = PLAZA46.fp, gp = PLAZA46.gp, pk = PLAZA46.park;
     // [v47] 분수 광장이 r=80 → 360으로 커졌다. 예전 중앙 소품 배치(절대 px)를
     //   1.4배로 벌려 확대된 분수/광장 안에서 겹치지 않게 한다.
@@ -383,7 +385,7 @@
   }
 
   function initPlazaLife46() {
-    if (init46Done) return;
+    if (init46Done || !EXP.plazas.length) return; // [v48] 광장 없는 맵
     init46Done = !0;
     const fp = PLAZA46.fp, gp = PLAZA46.gp, pk = PLAZA46.park;
     // [v47] 분수 광장 확대(r 80→360)에 맞춰 배우 스폰 좌표를 1.4배로 벌린다.

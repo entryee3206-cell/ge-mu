@@ -29,8 +29,9 @@
     }
     // 건물 충돌벽(Z)과 그 안에 남은 소품·나무를 정리한다.
     for (let i = Z.length - 1; i >= 0; i--) if (gone.indexOf(Z[i].bld) >= 0) Z.splice(i, 1);
+    // [v48] 3단계 — 동부 서비스 도로(x=6000) 서쪽 필지에 재배치.
     const b = {
-      x: 505, y: 2238, w: 790, h: 262
+      x: 5156, y: 1960, w: 790, h: 262
     };
     const inside = (x, y) => x > b.x - 4 && x < b.x + b.w + 4 && y > b.y - 4 && y < b.y + b.h + 4;
     for (let i = ft.length - 1; i >= 0; i--) {
@@ -50,7 +51,7 @@
       name: "한빛 오피스",
       enter: !0,
       doorSide: "b",
-      doorPos: 900,
+      doorPos: 5551,
       doorW: 96,
       floor: "#e4e1d8",
       sign: "한빛 오피스",

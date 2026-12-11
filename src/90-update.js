@@ -208,15 +208,26 @@
         a = 200 / j,
         l = 158 / G;
       e.fillStyle = "#cfcdbf", e.fillRect(0, 0, 200, 158);
-      for (let t = 0; t < J.length; t++)
-        for (let o = 0; o < Q.length; o++) {
-          const n = yt[t + "," + o];
-          e.fillStyle = "park" === n ? "#9ab86e" : "school" === n ? "#b0c48a" : "plaza" === n ? "#dcd8cc" : "#dedcd4", e.fillRect(J[t][0] * a, Q[o][0] * l, (J[t][1] - J[t][0]) * a, (Q[o][1] - Q[o][0]) * l)
-        }
+      // [v48] 미니맵 바닥도 새 블록 목록을 그대로 쓴다.
+      for (const blk48 of CITY48.blocks) {
+        e.fillStyle = CITY48.groundCol(blk48.use);
+        e.fillRect(blk48.x * a, blk48.y * l, Math.max(.7, blk48.w * a), Math.max(.7, blk48.h * l));
+      }
       e.fillStyle = "#8f8d86";
       for (const t of tt) e.fillRect(t.x * a, t.y * l, Math.max(1, t.w * a), Math.max(1, t.h * l));
+      // [v48] 미니맵에도 주차장·공원 산책로·광장을 표시
+      e.fillStyle = "#b8b4a8";
+      for (const p of CITY48.parkingLots) e.fillRect(p.x * a, p.y * l, Math.max(1, p.w * a), Math.max(1, p.h * l));
+      e.fillStyle = "#e2ddcf";
+      for (const p of CITY48.parkPaths) e.fillRect(p.x * a, p.y * l, Math.max(1, p.w * a), Math.max(1, p.h * l));
+      for (const c of CITY48.plazaCircles) {
+        e.beginPath(), e.arc(c.x * a, c.y * l, Math.max(.8, c.r * a), 0, 6.2832), e.fill();
+      }
       // [v41d] 강 남쪽은 초지 — 미니맵에서도 도로/건물을 덮는다.
       e.fillStyle = "#b3c095", e.fillRect(0, 4205 * l, 200, Math.max(1, 158 - 4205 * l));
+      // [v48] 남안 순환도로
+      e.fillStyle = "#8f8d86";
+      for (const r of CITY48.southRoads) e.fillRect(r.x * a, r.y * l, Math.max(1, r.w * a), Math.max(1, r.h * l));
       // [v41] 미니맵 — 굴곡 강·수변·다리·새 교통지점
       {
         const poly = (pts, col) => {
@@ -244,7 +255,7 @@
   let _n = 1;
 
   function Un(f) {
-    isFinite(Ua.x) && isFinite(Ua.y) || (Ua.x = 900, Ua.y = 995, Ua.vx = Ua.vy = 0, Za.x = Ua.x, Za.y = Ua.y), // [v21] 경로 탐색 예산 상향 — 도주 중인 직원·환자가 예산 고갈로 직진 폴백(벽에 막힘)에 빠지는 것을 줄인다
+    isFinite(Ua.x) && isFinite(Ua.y) || (Ua.x = 2700, Ua.y = 1854, Ua.vx = Ua.vy = 0, Za.x = Ua.x, Za.y = Ua.y), // [v21] 경로 탐색 예산 상향 — 도주 중인 직원·환자가 예산 고갈로 직진 폴백(벽에 막힘)에 빠지는 것을 줄인다
           // [v27b] 예산 상향 72/48→110/84 — 다수 경찰 출동 시 예산 고갈로 직진 폴백(벽 비끼기)이
           // 발생하지 않도록. 1프레임당 A* 비용은 이진 힙으로 낮아 실패 유예와 병행해도 안전
           ce = 110, he = 84, V28t += f, V28t > 10 && (V28t = 0, (V28n.stand || V28n.rescue) && window.__sandboxDebug && console.log("[v28] 대기=" + V28n.stand + " 구출=" + V28n.rescue + " 병합=" + V28n.merged)), navT -= f, navT <= 0 && (navT = 2.5, buildNav(), buildNavComp()),
@@ -1798,7 +1809,7 @@
                     const pd30 = doorPts(pb30);
                     pd30 && (px30 = pd30.o.x, py30 = pd30.o.y)
                   }
-                  c.tx = l(px30, 60, 3740), c.ty = l(py30, 60, 2940)
+                  c.tx = l(px30, 60, 7540), c.ty = l(py30, 60, 3740)
                 }
                 c.searchN = Math.min(6, (c.searchN || 0) + 1);
               }
@@ -2006,6 +2017,8 @@
           }
       }(f),
       function(a) {
+        // [v48] 운동장 경기가 꺼져 있으면(1·2단계) 공 물리·필드 클램프도 쉰다.
+        if (soccer.nextT > 1e8) return;
         Kt = Math.max(0, Kt - a), Ft.vx *= Math.exp(-1.5 * a), Ft.vy *= Math.exp(-1.5 * a), Ft.rot += (Ft.vx - Ft.vy) * a / 7 * .5, Ft.x += Ft.vx * a, Ft.y += Ft.vy * a, Ft.x < 1527 && (Ft.x = 1527, Ft.vx = .55 * Math.abs(Ft.vx)), Ft.x > 2233 && (Ft.x = 2233, Ft.vx = .55 * -Math.abs(Ft.vx)), Ft.y < 1937 && (Ft.y = 1937, Ft.vy = .55 * Math.abs(Ft.vy)), Ft.y > 2423 && (Ft.y = 2423, Ft.vy = .55 * -Math.abs(Ft.vy));
         const l = (t, e) => {
           if (t.dead || t.veh) return;
@@ -2189,7 +2202,8 @@
         }
         for (let t = R.length - 1; t >= 0; t--) {
           const e = R[t];
-          !$o.has(e.behavior) && !e.persist46 && s(e.x, e.y, Ua.x, Ua.y) > 4e6 && R.splice(t, 1)
+          // [v48] 맵이 2배로 넓어져 원거리 정리 반경도 넓힌다(중심에서 북부 도시 전체가 유지됨).
+    !$o.has(e.behavior) && !e.persist46 && s(e.x, e.y, Ua.x, Ua.y) > 2.6e7 && R.splice(t, 1)
         }
         for (; W.length > 40;) W.shift()
       }(f),
@@ -2504,9 +2518,12 @@
       B = Ua.veh ? Ua.veh.y : Ua.y,
       O = E + (Xa.x - H / 2) / _n * .25,
       q = B + (Xa.y - z / 2) / _n * .25;
-    Za.x += (O - Za.x) * i(8, f), Za.y += (q - Za.y) * i(8, f);
+    // [v48] 맵 전체 검수용 카메라 고정 훅 — tools/mapshot.js가 window.__mapView48을
+    //   세우면 카메라/줌을 그 값으로 고정한다(없으면 기존 추적 그대로).
+    window.__mapView48 ? (Za.x = window.__mapView48.x, Za.y = window.__mapView48.y, _n = window.__mapView48.z) :
+      (Za.x += (O - Za.x) * i(8, f), Za.y += (q - Za.y) * i(8, f));
     const F = (Ua.veh ? .82 * D : D) * Il * (Ua.aiming ? 1.14 : 1);
-    _n += (F - _n) * i(4, f), Ja = Math.max(0, Ja - 1.5 * f),
+    window.__mapView48 || (_n += (F - _n) * i(4, f)), Ja = Math.max(0, Ja - 1.5 * f),
       function() {
         const t = Tn(),
           e = Math.floor(t),

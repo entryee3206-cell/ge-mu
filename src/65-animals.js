@@ -26,7 +26,7 @@
     for (let i = 0; i < 8; i++) {
       let x = 0, y = 0, ok = !1;
       for (let k = 0; k < 20 && !ok; k++) {
-        x = e(80, 3760), y = e(80, 2960);
+        x = e(140, 7460), y = e(140, 3650);
         const g9 = ye(x, y);
         ok = !buildingAt(x, y) && !oe[g9[1] * te + g9[0]]
       }
@@ -37,8 +37,8 @@
         sitT: e(6, 16), walkT: e(2, 5), fleeT: 0, petT: 0, wtx: x, wty: y
       })
     }
-    // 비둘기 — 무리 하나가 광장·공원 근처에 둥지
-    const fx = e(1500, 2300), fy = e(1750, 2450);
+    // 비둘기 — 무리 하나가 남서 강변 공원에 둥지
+    const fx = e(300, 900), fy = e(3350, 3650);
     for (let i = 0; i < 16; i++) {
       let x = fx + e(-170, 170), y = fy + e(-150, 150);
       const g9 = ye(x, y), c9 = de(g9[0], g9[1], 6);

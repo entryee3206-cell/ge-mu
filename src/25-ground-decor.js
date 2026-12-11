@@ -7,10 +7,13 @@
     sw: {},
     pk: {}
   };
-  for (let t = 0; t < J.length; t++)
-    for (let q = 0; q < Q.length; q++) {
-      const x0 = J[t][0], x1 = J[t][1], y0 = Q[q][0], y1 = Q[q][1],
-        tp = yt[t + "," + q], arr = [];
+  // [v48] 북부 재설계 — J/Q 대신 CITY48.blocks(슈퍼블록별 가변 블록)를 쓴다.
+  for (const blk48 of CITY48.blocks) {
+      const x0 = blk48.x, x1 = blk48.x + blk48.w, y0 = blk48.y, y1 = blk48.y + blk48.h,
+        // [v48] 새 블록 용도 — 주택은 잔디(park), 상업은 포장(plaza) 질감을 재사용한다.
+        raw48 = blk48.use,
+        tp = raw48 === "res" || raw48 === "play" || raw48 === "wood" || raw48 === "field" ? "park" :
+          raw48 === "com" ? "plaza" : raw48 === "civic" ? "school" : raw48, arr = [];
       if ("park" === tp) {
         for (let k = 0; k < 12; k++) arr.push({
           k: "b",
@@ -96,6 +99,47 @@
           l: e(22, 48),
           a: e(.7, 1.3)
         });
+      } else if ("play" === tp) {
+        // [v48] 놀이터 — 모래 바닥 얼룩 + 작은 자갈
+        for (let k = 0; k < 8; k++) arr.push({
+          k: "b",
+          x: e(x0 + 14, x1 - 14),
+          y: e(y0 + 14, y1 - 14),
+          rx: e(20, 46),
+          ry: e(14, 30),
+          rot: e(0, 3),
+          c: Math.random() < .5 ? "#d9c894" : "#cfbd86",
+          a: e(.3, .5)
+        });
+        for (let k = 0; k < 10; k++) arr.push({
+          k: "b",
+          x: e(x0 + 12, x1 - 12),
+          y: e(y0 + 12, y1 - 12),
+          rx: e(2, 4),
+          ry: e(1.5, 3),
+          rot: e(0, 3),
+          c: "#a99572",
+          a: e(.35, .6)
+        });
+      } else if ("vacant" === tp) {
+        // [v48] 공터 — 마른 풀·흙 얼룩
+        for (let k = 0; k < 10; k++) arr.push({
+          k: "b",
+          x: e(x0 + 16, x1 - 16),
+          y: e(y0 + 16, y1 - 16),
+          rx: e(22, 54),
+          ry: e(14, 34),
+          rot: e(0, 3),
+          c: Math.random() < .5 ? "#b3b184" : "#c0b48c",
+          a: e(.28, .45)
+        });
+        for (let k = 0; k < 9; k++) arr.push({
+          k: "t",
+          x: e(x0 + 14, x1 - 14),
+          y: e(y0 + 14, y1 - 14),
+          s: e(.7, 1.2),
+          ph: e(0, 6)
+        });
       } else {
         // shops/food/market/strip — 잡다한 아스팔트·흙 얼룩과 균열
         for (let k = 0; k < 9; k++) arr.push({
@@ -126,7 +170,7 @@
           a: e(.3, .45)
         });
       }
-      gDeco.blk[t + "," + q] = arr
+      gDeco.blk[blk48.i] = arr
     }
   for (let i = 0; i < et.length; i++) {
     const w = et[i], arr = [];

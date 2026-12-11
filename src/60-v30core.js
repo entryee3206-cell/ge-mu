@@ -99,20 +99,20 @@
     }
   }
   // ----- 버스 -----
+  // [v48] 중앙 대로·가로 대로 + 좌우 2차로(2500/5100)를 도는 사각 노선.
+  //   대로 차로 오프셋 ±32, 2차로 오프셋 ±19.
   var BUS_LEGS30 = [
-    { ax: 400, ay: 432, bx: 3368, by: 432 },
-    { ax: 3368, ay: 432, bx: 3368, by: 2568 },
-    { ax: 3368, ay: 2568, bx: 2432, by: 2568 },
-    { ax: 2432, ay: 2568, bx: 2432, by: 1468 },
-    { ax: 2432, ay: 1468, bx: 432, by: 1468 },
-    { ax: 432, ay: 1468, bx: 432, by: 432 }
+    { ax: 2519, ay: 1282, bx: 5081, by: 1282 },
+    { ax: 5081, ay: 1282, bx: 5081, by: 2518 },
+    { ax: 5081, ay: 2518, bx: 2519, by: 2518 },
+    { ax: 2519, ay: 2518, bx: 2519, by: 1282 }
   ];
   var BUS_STOPS30 = [
-    { leg: 0, at: 1150, stop: 0 },
-    { leg: 0, at: 2350, stop: 1 },
-    { leg: 2, at: 2950, stop: 4 },
-    { leg: 3, at: 1589, stop: 3 },
-    { leg: 4, at: 700, stop: 2 }
+    { leg: 0, at: 3000, stop: 0 },
+    { leg: 0, at: 4500, stop: 1 },
+    { leg: 1, at: 1900, stop: 2 },
+    { leg: 2, at: 4000, stop: 3 },
+    { leg: 3, at: 1900, stop: 4 }
   ];
   var busSpT30 = 6;
   function busDoorWorld30(o) {
@@ -204,8 +204,8 @@
           break
         }
     }
-    // 화면 밖 랩 안전
-    o.x = l(o.x, 40, 3760), o.y = l(o.y, 40, 2960)
+    // 화면 밖 랩 안전 — 새 북부 도시 경계
+    o.x = l(o.x, 40, 7560), o.y = l(o.y, 40, 3740)
   }
   function busWaiterTick30(dt) {
     // [v30] 기다리는 사람들은 정류장 대기 지점으로 서서히 모여 든다.
@@ -235,7 +235,7 @@
       // 화면 밖에서 등장해 정류장으로 향한다
       let sx = 0, sy = 0, ok = !1;
       for (let tr = 0; tr < 8 && !ok; tr++) {
-        sx = l(st.x + e(-210, 210), 60, 3740), sy = l(st.y + e(-210, 210), 60, 2940), ok = !buildingAt(sx, sy) && s(sx, sy, Ua.x, Ua.y) > 560 * 560
+        sx = l(st.x + e(-210, 210), 60, 7540), sy = l(st.y + e(-210, 210), 60, 3740), ok = !buildingAt(sx, sy) && s(sx, sy, Ua.x, Ua.y) > 560 * 560
       }
       if (!ok) break;
       const f = Gl(sx, sy, "normal");
@@ -678,8 +678,9 @@
       }
     // 버스 정류장 쉼터(벤치+지붕) 설치
     for (const st of Me) ct(st.x - 24, st.y - 9, 48, 18, "busshelter", { solid: !0, mat: "metal", hp: 130, face: st.f });
-    // 시내버스 운행 시작
-    const bus = Ee("bus", 432, 640, 0, {});
+    // 시내버스 운행 시작 — 새 노선 0레그(동쪽) 위
+    const bus = Ee("bus", 2600, 1282, 0, {});
+
     bus.busLeg = 0, bus.parked = !1, bus.v = 130, bus.stopT = 0, bus.doorT = 0, bus.pax = [];
     // 무기상점 주인장 — 갈색머리 + 선글라스 + 방탄복, 계산대 뒤에서 하루 종일.
     // 총 구경은 괜찮지만 겨누는 순간 가차없이 난사한다(ownerTick30에서 겨눔 감시).

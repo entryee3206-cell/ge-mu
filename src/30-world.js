@@ -92,7 +92,7 @@
       h: 230,
       name: "편의점",
       enter: !0,
-      doorSide: "t",
+      doorSide: "b",
       doorPos: 715,
       doorW: 50,
       floor: "#e8e4dc",
@@ -120,7 +120,7 @@
     Rt = st({
       x: 1560,
       y: 1650,
-      w: 480,
+      w: 380,
       h: 250,
       enter: !1,
       sign: "학교",
@@ -177,7 +177,9 @@
       for (const l of t.winPts) l.x += e, l.y += a;
       void 0 !== t.doorPos && (t.doorPos += e), t.x += e, t.y += a
     }(t, e - t.x, a - t.y);
-  Wt(vt, 640, 515), Wt(Mt, 1515, 515), Wt(Tt, 1515, 1055), Wt(kt, 2515, 515), Wt(wt, 2945, 1075), Wt(St, 515, 1615), Wt(Pt, 840, 1615), Wt(Rt, 1515, 1615), Wt(At, 1910, 515),
+  // [v48] 3단계 — 기능 건물 10채를 새 북부 도시의 블록/도로 접면에 맞춰 배치.
+  //   (은행·총포상·식당·차량판매·PC·편의점·마트·학교·경찰서·병원)
+  Wt(vt, 1660, 1850), Wt(Mt, 1680, 1380), Wt(Tt, 6060, 1960), Wt(kt, 2080, 1380), Wt(wt, 5560, 40), Wt(St, 5200, 40), Wt(Pt, 4490, 3400), Wt(Rt, 6380, 60), Wt(At, 2600, 2700), Wt(Ct, 2590, 800),
     function() {
       {
         const t = vt;

@@ -1028,16 +1028,16 @@ body.touch #slots{bottom:198px}
   for (const t of N)
     for (const e of $)
       for (const a of [-1, 1]) lt.push({
-        x: t - _ + 5,
-        y: e + 71 * a,
-        w: 120,
-        h: 21,
+        x: t - _,
+        y: e + 100 * a,
+        w: 130,
+        h: 24,
         vert: !1
       }), lt.push({
-        x: t + 71 * a,
-        y: e - _ + 5,
-        w: 21,
-        h: 120,
+        x: t + 100 * a,
+        y: e - _,
+        w: 24,
+        h: 130,
         vert: !0
       });
   const it = [],
@@ -1238,6 +1238,653 @@ body.touch #slots{bottom:198px}
       ph: e(0, t)
     })
   }
+  // ===== [v48] 북부 도시 재설계 — 도로 위계 · 블록 · 용도 =====================
+  // 참고 이미지의 구성:
+  //  - 중앙 세로축이 도시를 관통하는 **주축(4차로 대로)**. 상업 코어는 그 서쪽,
+  //    큰 공원은 동쪽에 붙는다. 좌우 2500/5100은 2차로 이면도로로 내린다.
+  //  - 상업 코어/공원/시빅 캠퍼스/놀이터/공터를 지구별로 배치하고, 주차장을 코어에 둔다.
+  //  - 이면도로는 지구마다 위치를 달리해 T자 교차와 크기 다른 블록을 만든다.
+  //  - 골목(1차로)은 블록 안 주차장/집 앞 진입로(막다른 길은 진입로만).
+  //
+  // 좌표계: j×G(7600×6000). 강(y≈3795..4205)과 남쪽 초지는 그대로 두되,
+  //   교량이 허허벌판에서 끊기지 않도록 남안 순환도로를 함께 깐다.
+  let CITY48_STAGE = 2; // 1=도로만, 2=최종 지면색+앵커+수목(클린), 3=추가 지면 질감
+  const CITY48 = (function () {
+    const W = j, H = G, NORTH = 3795;
+    const AX = [3800];              // 세로 대로(4차로) — 도시의 주축
+    const AY = [1250, 2550];        // 가로 대로(4차로)
+    const AH = 65, ASW = 30;        // 대로 아스팔트 반폭 / 보도 폭
+    const SH = 38, SSW = 16, SHALF = SH + SSW; // 이면도로(2차로)
+    const ALLEY_W = 38;
+
+    // ---- 도로 배열 초기화 -------------------------------------------------
+    tt.length = 0; et.length = 0; ot.length = 0; at.length = 0; lt.length = 0; nt.length = 0;
+    N.length = 0; for (const x of AX) N.push(x);
+    $.length = 0; for (const y of AY) $.push(y);
+
+    // ---- 지구 격자: 대로/외곽 이면도로로 나뉜 4열 × 3행 -------------------
+    const COLS = [
+      { x0: 0, x1: 2500 - SHALF },            // 서쪽 외곽
+      { x0: 2500 + SHALF, x1: 3800 - AH - ASW }, // 중앙 서쪽(상업 코어)
+      { x0: 3800 + AH + ASW, x1: 5100 - SHALF }, // 중앙 동쪽(대공원)
+      { x0: 5100 + SHALF, x1: W }              // 동쪽 외곽
+    ];
+    const ROWS = [
+      { y0: 0, y1: AY[0] - AH - ASW },
+      { y0: AY[0] + AH + ASW, y1: AY[1] - AH - ASW },
+      { y0: AY[1] + AH + ASW, y1: NORTH }
+    ];
+    // 행 우선(위→아래, 왼→오른쪽). v=세로 이면도로 x, h=가로 이면도로 y.
+    const SBL = [
+      // R0 — 북부 주택 + 북동 시빅/연못
+      { v: [1180], h: [620] },
+      { v: [3200], h: [700] },
+      { v: [4400], h: [900] },
+      { v: [6300], h: [520] },
+      // R1 — 상업 코어(서쪽) / 대공원(동쪽) / 동부
+      { v: [1580], h: [1750] },
+      { v: [3100], h: [1900] },
+      { v: [], h: [] },
+      { v: [6600], h: [1850] },
+      // R2 — 남부 주택 + 남서 공원 + 남동 놀이터
+      { v: [900], h: [3000] },
+      { v: [3200], h: [3100] },
+      { v: [4400], h: [3300] },
+      { v: [5950], h: [3300] }
+    ];
+
+    // ---- 도로 구간 목록 ---------------------------------------------------
+    const segV = [], segH = [], cells = [];
+    for (const x of AX) segV.push({ x: x, y0: 0, y1: NORTH, half: AH, sw: ASW, a: true });
+    for (const y of AY) segH.push({ y: y, x0: 0, x1: W, half: AH, sw: ASW, a: true });
+    // 좌우 2500/5100 — 2차로로 내린 도시 외곽선(전 높이)
+    for (const x of [2500, 5100]) segV.push({ x: x, y0: 0, y1: NORTH, half: SH, sw: SSW, a: false, outer: true });
+    for (let r = 0; r < 3; r++)
+      for (let c = 0; c < 4; c++) {
+        const col = COLS[c], row = ROWS[r], plan = SBL[r * 4 + c];
+        cells.push({ x0: col.x0, x1: col.x1, y0: row.y0, y1: row.y1, v: plan.v, h: plan.h, r: r, c: c });
+        for (const x of plan.v) segV.push({ x: x, y0: row.y0, y1: row.y1, half: SH, sw: SSW, a: false, r: r, c: c });
+        for (const y of plan.h) segH.push({ y: y, x0: col.x0, x1: col.x1, half: SH, sw: SSW, a: false, r: r, c: c });
+      }
+
+    // ---- 부분 이면도로(큰 필지를 T자로 자르는 골목) ------------------------
+    //  슈퍼블록 전체를 가로지르지 않고, 큰 블록 하나만 잘라 4-way 반복을 늘리지 않는다.
+    const PARTIAL = [
+      { v: 800, y0: 1804, y1: 2455 },   // 서부 큰 주거 필지
+      { v: 1700, y0: 2645, y1: 2946 },  // 남서 얕은 필지
+      { v: 7000, y0: 2645, y1: 3246 },  // 남동 체육관/마트 동쪽 필지
+      { v: 6000, y0: 1904, y1: 2455 },  // 사무동/차량판매 사이 서비스 도로
+      { v: 7100, y0: 1345, y1: 1796 },  // 동부 주거 필지 1
+      { v: 7100, y0: 1904, y1: 2455 },  // 동부 주거 필지 2
+      { h: 280, x0: 0, x1: 1126 },      // 북서 진입 골목
+      { h: 3400, x0: 954, x1: 2446 },   // 남서 큰 주거 필지
+      { h: 450, x0: 3895, x1: 4346 },   // 북중앙 tall 필지 1
+      { h: 450, x0: 4454, x1: 5046 }    // 북중앙 tall 필지 2
+    ];
+    for (const p of PARTIAL) {
+      if (p.v !== undefined) segV.push({ x: p.v, y0: p.y0, y1: p.y1, half: SH, sw: SSW, a: false, partial: true });
+      else segH.push({ y: p.h, x0: p.x0, x1: p.x1, half: SH, sw: SSW, a: false, partial: true });
+    }
+
+    // ---- 기하 helper -------------------------------------------------------
+    function cuts(a0, a1, cs) {
+      let segs = [[a0, a1]];
+      for (const [c0, c1] of cs) {
+        const out = [];
+        for (const [s0, s1] of segs) {
+          if (s1 <= c0 || s0 >= c1) out.push([s0, s1]);
+          else { if (s0 < c0) out.push([s0, c0]); if (s1 > c1) out.push([c1, s1]); }
+        }
+        segs = out;
+      }
+      return segs.filter(([s0, s1]) => s1 - s0 > 8);
+    }
+    const vAsp = v => [v.a ? 0 : Math.max(0, v.y0 - v.half), v.a ? NORTH : Math.min(NORTH, v.y1 + v.half)];
+    const hAsp = h => [h.a ? 0 : Math.max(0, h.x0 - h.half), h.a ? W : Math.min(W, h.x1 + h.half)];
+    function cutsForVStrip(x0, x1, y0, y1) {
+      const cs = [];
+      for (const h of segH) {
+        const [ax0, ax1] = hAsp(h);
+        if (ax1 <= x0 || ax0 >= x1) continue;
+        const cy0 = h.y - h.half, cy1 = h.y + h.half;
+        if (cy1 <= y0 || cy0 >= y1) continue;
+        cs.push([cy0, cy1]);
+      }
+      return cs;
+    }
+    function cutsForHStrip(y0, y1, x0, x1) {
+      const cs = [];
+      for (const v of segV) {
+        const [ay0, ay1] = vAsp(v);
+        if (ay1 <= y0 || ay0 >= y1) continue;
+        const cx0 = v.x - v.half, cx1 = v.x + v.half;
+        if (cx1 <= x0 || cx0 >= x1) continue;
+        cs.push([cx0, cx1]);
+      }
+      return cs;
+    }
+
+    // ---- 1) 아스팔트 ------------------------------------------------------
+    for (const v of segV) {
+      const [a, b] = vAsp(v);
+      tt.push({ x: v.x - v.half, y: a, w: 2 * v.half, h: b - a });
+    }
+    for (const h of segH) {
+      const [a, b] = hAsp(h);
+      tt.push({ x: a, y: h.y - h.half, w: b - a, h: 2 * h.half });
+    }
+
+    // ---- 2) 보도 (모든 교차부에서 끊는다) ---------------------------------
+    for (const v of segV) {
+      const [ay0, ay1] = v.a ? [0, NORTH] : [v.y0, v.y1];
+      const strips = [[v.x - v.half - v.sw, "r"], [v.x + v.half, "l"]];
+      for (const [sx, curb] of strips) {
+        const cs = cutsForVStrip(sx, sx + v.sw, ay0, ay1);
+        for (const [a, b] of cuts(ay0, ay1, cs)) et.push({ x: sx, y: a, w: v.sw, h: b - a, curb: curb });
+      }
+    }
+    for (const h of segH) {
+      const [ax0, ax1] = h.a ? [0, W] : [h.x0, h.x1];
+      const strips = [[h.y - h.half - h.sw, "b"], [h.y + h.half, "t"]];
+      for (const [sy, curb] of strips) {
+        const cs = cutsForHStrip(sy, sy + h.sw, ax0, ax1);
+        for (const [a, b] of cuts(ax0, ax1, cs)) et.push({ x: a, y: sy, w: b - a, h: h.sw, curb: curb });
+      }
+    }
+
+    // ---- 3) 차선 — 교차부에서 끊는다 --------------------------------------
+    function lineCutsV(v, lx) {
+      const cs = [];
+      for (const h of segH) {
+        const [ax0, ax1] = hAsp(h);
+        if (lx < ax0 || lx > ax1) continue;
+        const cy0 = h.y - h.half, cy1 = h.y + h.half;
+        if (cy1 <= v.y0 || cy0 >= v.y1) continue;
+        cs.push([cy0, cy1]);
+      }
+      return cs;
+    }
+    function lineCutsH(h, ly) {
+      const cs = [];
+      for (const v of segV) {
+        const [ay0, ay1] = vAsp(v);
+        if (ly < ay0 || ly > ay1) continue;
+        const cx0 = v.x - v.half, cx1 = v.x + v.half;
+        if (cx1 <= h.x0 || cx0 >= h.x1) continue;
+        cs.push([cx0, cx1]);
+      }
+      return cs;
+    }
+    for (const v of segV) {
+      const lines = v.a ? [v.x - v.half + 7, v.x + v.half - 7] : [v.x];
+      for (const lx of lines) {
+        const segs = cuts(v.y0, v.y1, lineCutsV(v, lx));
+        for (const [a, b] of segs) ot.push({ x1: lx, y1: a, x2: lx, y2: b });
+      }
+      if (v.a) {
+        const segs = cuts(v.y0, v.y1, lineCutsV(v, v.x));
+        for (const [a, b] of segs)
+          for (let y = a + 30; y < b - 56; y += 58) at.push({ x: v.x - 1.5, y: y, w: 3, h: 26 });
+      }
+    }
+    for (const h of segH) {
+      const lines = h.a ? [h.y - h.half + 7, h.y + h.half - 7] : [h.y];
+      for (const ly of lines) {
+        const segs = cuts(h.x0, h.x1, lineCutsH(h, ly));
+        for (const [a, b] of segs) ot.push({ x1: a, y1: ly, x2: b, y2: ly });
+      }
+      if (h.a) {
+        const segs = cuts(h.x0, h.x1, lineCutsH(h, h.y));
+        for (const [a, b] of segs)
+          for (let x = a + 30; x < b - 56; x += 58) at.push({ x: x, y: h.y - 1.5, w: 26, h: 3 });
+      }
+    }
+
+    // ---- 4) 블록 = 지구 안에서 이면도로로 나뉜 사각형 ---------------------
+    function bands(a0, a1, lines, half) {
+      const out = [];
+      let cur = a0;
+      for (const p of lines.slice().sort((a, b) => a - b)) {
+        if (p - half - cur > 120) out.push([cur, p - half]);
+        cur = Math.max(cur, p + half);
+      }
+      if (a1 - cur > 120) out.push([cur, a1]);
+      return out;
+    }
+    const blocks = [], districts = [];
+    for (const sb of cells) {
+      const xs = bands(sb.x0, sb.x1, sb.v, SHALF),
+        ys = bands(sb.y0, sb.y1, sb.h, SHALF);
+      districts.push({ x: sb.x0, y: sb.y0, w: sb.x1 - sb.x0, h: sb.y1 - sb.y0, r: sb.r, c: sb.c });
+      for (const [bx0, bx1] of xs)
+        for (const [by0, by1] of ys)
+          blocks.push({ x: bx0, y: by0, w: bx1 - bx0, h: by1 - by0, r: sb.r, c: sb.c, i: blocks.length });
+    }
+
+    // 부분 이면도로가 지나는 큰 블록을 둘로 자른다(부분도로는 위에서 이미 도로로 깔림).
+    for (const p of PARTIAL) {
+      const i = blocks.findIndex(b => p.v !== undefined
+        ? b.x < p.v && p.v < b.x + b.w && b.y <= p.y0 + 2 && b.y + b.h >= p.y1 - 2
+        : b.y < p.h && p.h < b.y + b.h && b.x <= p.x0 + 2 && b.x + b.w >= p.x1 - 2);
+      if (i < 0) continue;
+      const b = blocks[i];
+      if (p.v !== undefined) {
+        const l = p.v - SHALF, r = p.v + SHALF;
+        if (l <= b.x + 10 || r >= b.x + b.w - 10) continue;
+        blocks.splice(i, 1,
+          { x: b.x, y: b.y, w: l - b.x, h: b.h, r: b.r, c: b.c },
+          { x: r, y: b.y, w: b.x + b.w - r, h: b.h, r: b.r, c: b.c });
+      } else {
+        const t = p.h - SHALF, btm = p.h + SHALF;
+        if (t <= b.y + 10 || btm >= b.y + b.h - 10) continue;
+        blocks.splice(i, 1,
+          { x: b.x, y: b.y, w: b.w, h: t - b.y, r: b.r, c: b.c },
+          { x: b.x, y: btm, w: b.w, h: b.y + b.h - btm, r: b.r, c: b.c });
+      }
+    }
+    blocks.forEach((b, i) => b.i = i);
+
+    // ---- 5) 블록 용도 -----------------------------------------------------
+    function inRect(x, y, r) { return x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h; }
+    const parks = [
+      { x: 3895, y: 1345, w: 1151, h: 1110 }   // 중앙 대공원(상업 코어 바로 동쪽)
+    ];
+    // 남서는 정형 공원 대신 운동장/필드 — 중앙 공원과 성격을 분리한다.
+    const fields = [{ x: 0, y: 3054, w: 846, h: 741 }];
+    const civic = [{ x: 6354, y: 0, w: 1246, h: 466 }]; // 북동 시빅 캠퍼스
+    const woods = [{ x: 6354, y: 574, w: 1246, h: 581 }]; // 연못이 있는 자연 숲
+    const plays = [{ x: 6700, y: 3250, w: 840, h: 480 }];
+    const vacants = [
+      { x: 230, y: 760, w: 700, h: 340 },      // 북서 공터
+      { x: 5550, y: 1400, w: 700, h: 340 },    // 동부 공터
+      { x: 5500, y: 2700, w: 700, h: 340 }     // 남동 공터
+    ];
+    const comSpots = [
+      { x: 5154, y: 0, w: 1051, h: 466 },      // 북동 시빅 앞 상점가
+      { x: 3854, y: 3154, w: 1151, h: 641 }    // 리버사이드 상점가
+    ];
+    function useFor(b) {
+      const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+      for (const p of parks) if (inRect(cx, cy, p)) return "park";
+      for (const p of fields) if (inRect(cx, cy, p)) return "field";
+      for (const p of civic) if (inRect(cx, cy, p)) return "civic";
+      for (const p of woods) if (inRect(cx, cy, p)) return "wood";
+      for (const p of plays) if (inRect(cx, cy, p)) return "play";
+      for (const p of vacants) if (inRect(cx, cy, p)) return "vacant";
+      for (const p of comSpots) if (inRect(cx, cy, p)) return "com";
+      // 중앙 상업 코어 — 중앙 대로 서쪽(2554..3705) + 서쪽 이면도로 동편
+      if (cx > 2554 && cx < 3705 && cy > 1100 && cy < 2700) return "com";
+      if (cx > 1634 && cx < 2446 && cy > 1200 && cy < 2700) return "com";
+      return "res";
+    }
+    for (const b of blocks) b.use = useFor(b);
+
+    // ---- 5b) 앵커(포인트) -------------------------------------------------
+    const parkingLots = [
+      { x: 2600, y: 1980, w: 380, h: 220 },  // 코어 대형 주차장(남서)
+      { x: 3250, y: 1510, w: 290, h: 150 },  // 코어 북동
+      { x: 2210, y: 2060, w: 236, h: 140 },  // 서쪽 상업 접점(이면도로변)
+      { x: 3300, y: 1980, w: 320, h: 200 },  // 코어 남동(대로에서 안쪽)
+      { x: 5260, y: 300, w: 260, h: 120 },   // 북동 상점가
+      { x: 3950, y: 3450, w: 260, h: 130 },  // 리버사이드 상점가
+      { x: 6520, y: 320, w: 180, h: 120 },   // 시빅 캠퍼스
+      { x: 5250, y: 700, w: 260, h: 130 },   // 동부 근린(이면도로변)
+      { x: 3300, y: 800, w: 300, h: 180 },   // 병원 맞은편 주차장
+      { x: 7120, y: 2680, w: 360, h: 200 },  // 체육관/종합마트 주차장
+      { x: 1100, y: 2000, w: 280, h: 160 }   // 서부 근린 주차장
+    ];
+    const parkingAccess = [];
+    for (const p of parkingLots) {
+      const b = blocks.find(bb => p.x >= bb.x && p.x + p.w <= bb.x + bb.w && p.y >= bb.y && p.y + p.h <= bb.y + bb.h);
+      if (!b) continue;
+      const dT = p.y - b.y, dB = (b.y + b.h) - (p.y + p.h),
+        dL = p.x - b.x, dR = (b.x + b.w) - (p.x + p.w);
+      const m = Math.min(dT, dB, dL, dR);
+      const cxp = p.x + p.w / 2, cyp = p.y + p.h / 2;
+      let a;
+      // 진입로는 블록 안쪽에서 끝낸다 — 보도 위로 회색 조각이 삐져나오지 않게.
+      if (m === dT) a = { x: cxp - 15, y: b.y, w: 30, h: p.y - b.y };
+      else if (m === dB) a = { x: cxp - 15, y: p.y + p.h, w: 30, h: (b.y + b.h) - (p.y + p.h) };
+      else if (m === dL) a = { x: b.x, y: cyp - 15, w: p.x - b.x, h: 30 };
+      else a = { x: p.x + p.w, y: cyp - 15, w: (b.x + b.w) - (p.x + p.w), h: 30 };
+      if (a.w > 0 && a.h > 0) tt.push(a), parkingAccess.push(a);
+    }
+    const parkPaths = [
+      // 중앙 대공원 — 십자 산책로
+      { x: 3895, y: 1884, w: 1151, h: 32 },
+      { x: 4455, y: 1345, w: 31, h: 1110 }
+    ];
+    const plazaCircles = [
+      { x: 4470, y: 1900, r: 96, type: "park" },
+      { x: 3600, y: 3735, r: 60, type: "overlook" }
+    ];
+    const squares = [
+      { x: 2640, y: 1390, w: 270, h: 190, type: "market" }, // 상업 코어 마켓 광장
+      { x: 3895, y: 1850, w: 120, h: 100, type: "gate" },   // 중앙 대로 건너 공원 입구 광장
+      { x: 60, y: 1360, w: 220, h: 170, type: "pocket" },   // 서부 포켓파크
+      { x: 6654, y: 1954, w: 220, h: 170, type: "pocket" }  // 동부 포켓파크
+    ];
+    const playArea = { x: 6880, y: 3420, w: 360, h: 220 };
+    const trees = [];
+    let seed = 0x51d3a7 >>> 0;
+    const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+    const tree = (x, y, r) => trees.push({ x: x, y: y, r: r || (4.5 + rnd() * 2.5) });
+    // 가로수 — 중앙 대로 + 가로 대로 + 좌우 이면도로 (간격을 조금씩 흔들어 기계적 반복 제거)
+    for (const x of AX)
+      for (let y = 180, k = 0; y < NORTH - 140; k++, y += 150 + (k % 4) * 34) {
+        if (AY.some(ay => Math.abs(y - ay) < 140)) continue;
+        tree(x - 82, y), tree(x + 82, y);
+      }
+    for (const y of AY)
+      for (let x = 180, k = 0; x < W - 140; k++, x += 155 + (k % 5) * 28) {
+        if (AX.some(ax => Math.abs(x - ax) < 140)) continue;
+        if ([2500, 5100].some(ox => Math.abs(x - ox) < 130)) continue;
+        tree(x, y - 82), tree(x, y + 82);
+      }
+    for (const x of [2500, 5100])
+      for (let y = 180, k = 0; y < NORTH - 140; k++, y += 160 + (k % 3) * 40) {
+        if (AY.some(ay => Math.abs(y - ay) < 140)) continue;
+        tree(x - 46, y, 4.2 + rnd() * 1.6), tree(x + 46, y, 4.2 + rnd() * 1.6);
+      }
+    // 공원 수목 — 산책로/광장은 비워 둔다
+    for (const p of parks) {
+      for (let k = 0; k < 26; k++) {
+        const x = p.x + 24 + rnd() * (p.w - 48), y = p.y + 24 + rnd() * (p.h - 48);
+        if (Math.hypot(x - (p.x + p.w / 2), y - (p.y + p.h / 2)) < 120) continue;
+        if (Math.abs(y - (p.y + p.h / 2)) < 34 || Math.abs(x - (p.x + p.w / 2)) < 34) continue;
+        tree(x, y, 5 + rnd() * 3);
+      }
+    }
+    // 전망광장 나무 (공원 중앙은 분수로 대체)
+    tree(3600, 3735, 9);
+    // 운동장 가장자리 수목(필드 안쪽은 비움)
+    for (const p of fields)
+      for (let k = 0; k < 12; k++) {
+        const side = k % 4;
+        if (side === 0) tree(p.x + 30 + rnd() * (p.w - 60), p.y + 14, 5 + rnd() * 2);
+        else if (side === 1) tree(p.x + 30 + rnd() * (p.w - 60), p.y + p.h - 14, 5 + rnd() * 2);
+        else if (side === 2) tree(p.x + 14, p.y + 40 + rnd() * (p.h - 80), 5 + rnd() * 2);
+        else tree(p.x + p.w - 14, p.y + 40 + rnd() * (p.h - 80), 5 + rnd() * 2);
+      }
+    // 자연 숲(연못 블록)
+    for (const p of woods)
+      for (let k = 0; k < 22; k++)
+        tree(p.x + 24 + rnd() * (p.w - 48), p.y + 24 + rnd() * (p.h - 48), 5 + rnd() * 3);
+    // 공터 — 마른 풀 사이 나무
+    for (const p of vacants)
+      for (let k = 0; k < 8; k++)
+        tree(p.x + 24 + rnd() * (p.w - 48), p.y + 24 + rnd() * (p.h - 48), 4.5 + rnd() * 2.5);
+    // 시빅 캠퍼스·광장 주변 수목
+    for (const p of civic)
+      for (let k = 0; k < 8; k++)
+        tree(p.x + 30 + rnd() * (p.w - 60), p.y + 20 + rnd() * 26, 5 + rnd() * 2);
+    for (const s of squares) tree(s.x + 18, s.y + 18, 5), tree(s.x + s.w - 18, s.y + s.h - 18, 5);
+    // 주택가 마당 나무
+    for (const b of blocks)
+      if (b.use === "res") {
+        tree(b.x + b.w * (0.18 + rnd() * 0.64), b.y + b.h * (0.18 + rnd() * 0.64), 4.5 + rnd() * 2);
+        tree(b.x + b.w * (0.18 + rnd() * 0.64), b.y + b.h * (0.18 + rnd() * 0.64), 4.5 + rnd() * 2);
+      }
+
+    // ---- 6) 골목 스텁 제거 -----------------------------------------------
+    //  짧은 1차로 스텁이 도로/보도 위에 끊긴 회색 조각처럼 보여 제거했다.
+    //  주차장은 아래 진입로(블록 안쪽)만으로 도로와 연결된다.
+    const alleys = [];
+
+    // ---- 7) 횡단보도/정지선 ----------------------------------------------
+    //  · 대로 교차점(중앙축×가로 대로): 신호등 + 정지선 + 4방향 횡단보도
+    for (const ix of AX)
+      for (const iy of AY) {
+        lt.push({ x: ix - AH, y: iy - AH - ASW - 18, w: 2 * AH, h: 18, vert: false });
+        lt.push({ x: ix - AH, y: iy + AH + ASW + 2, w: 2 * AH, h: 18, vert: false });
+        lt.push({ x: ix - AH - ASW - 18, y: iy - AH, w: 18, h: 2 * AH, vert: true });
+        lt.push({ x: ix + AH + ASW + 2, y: iy - AH, w: 18, h: 2 * AH, vert: true });
+        nt.push({ x: ix + 8, y: iy - AH - 26, w: 51, h: 4 });
+        nt.push({ x: ix - AH - 26, y: iy + 8, w: 4, h: 51 });
+        nt.push({ x: ix + AH + 20, y: iy + 8, w: 4, h: 51 });
+        nt.push({ x: ix + 8, y: iy + AH + 20, w: 51, h: 4 });
+      }
+    //  · 좌우 이면도로(2500/5100) × 가로 대로: 신호 없는 횡단보도(보행 연결)
+    for (const ix of [2500, 5100])
+      for (const iy of AY) {
+        lt.push({ x: ix - SH - SSW, y: iy - AH, w: SSW, h: 2 * AH, vert: true });
+        lt.push({ x: ix + SH, y: iy - AH, w: SSW, h: 2 * AH, vert: true });
+        lt.push({ x: ix - SH, y: iy - AH - ASW + 4, w: 2 * SH, h: SSW, vert: false });
+        lt.push({ x: ix - SH, y: iy + AH + 10, w: 2 * SH, h: SSW, vert: false });
+      }
+    //  · 중앙축(3800) × 코어 내부도로(1900): 도시 중심 보행 연결
+    lt.push({ x: 3800 - SH - SSW, y: 1900 - AH, w: SSW, h: 2 * AH, vert: true });
+    lt.push({ x: 3800 + SH, y: 1900 - AH, w: SSW, h: 2 * AH, vert: true });
+    lt.push({ x: 3800 - SH, y: 1900 - AH - ASW + 4, w: 2 * SH, h: SSW, vert: false });
+    lt.push({ x: 3800 - SH, y: 1900 + AH + 10, w: 2 * SH, h: SSW, vert: false });
+
+    // ---- 8) 남안 순환도로 — 교량이 허허벌판에서 끊기지 않게 ----------------
+    const southRoads = [
+      { x: 3800 - AH, y: 4205, w: 2 * AH, h: 283, main: true },
+      { x: 5100 - SH, y: 4205, w: 2 * SH, h: 283, main: false },
+      { x: 3800 - SH, y: 4450, w: (5100 + SH) - (3800 - SH), h: 2 * SH, main: false }
+    ];
+
+    // ---- 9) 레거시 격자(J/Q)는 대로 단위로만 유지 -------------------------
+    J.length = 0; J.push([0, AX[0] - AH - ASW], [AX[0] + AH + ASW, W]);
+    Q.length = 0; Q.push([0, AY[0] - AH - ASW], [AY[0] + AH + ASW, AY[1] - AH - ASW], [AY[1] + AH + ASW, NORTH]);
+    for (const k in yt) delete yt[k];
+    for (let a = 0; a < J.length; a++) for (let b = 0; b < Q.length; b++) yt[a + "," + b] = "strip";
+
+    return {
+      W: W, H: H, NORTH: NORTH,
+      AX: AX, AY: AY, AH: AH, ASW: ASW, SH: SH, SSW: SSW, ALLEY_W: ALLEY_W,
+      blocks: blocks, districts: districts, cells: cells, alleys: alleys,
+      parkingLots: parkingLots, parkingAccess: parkingAccess,
+      parkPaths: parkPaths, plazaCircles: plazaCircles, squares: squares,
+      civic: civic, fields: fields, woods: woods, plays: plays, vacants: vacants, playArea: playArea,
+      sewer: { x: 5200, y: 2685, w: 480, h: 520 },
+      trees: trees, southRoads: southRoads,
+      roadsX: segV.map(v => v.x), roadsY: segH.map(h => h.y),
+      intersections: AX.map(x => AY.map(y => ({ x: x, y: y }))).flat(),
+      blockAt: function (x, y) {
+        for (const b of blocks) if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) return b;
+        return null;
+      },
+      groundCol: function (use) {
+        if (CITY48_STAGE < 2) return "#c3c7ac";
+        return use === "com" ? "#c9c7c0" : use === "park" ? "#78a052" :
+          use === "wood" ? "#6f9450" : use === "field" ? "#86a85a" :
+            use === "civic" ? "#c8bf98" :
+            use === "play" ? "#9cba72" : use === "vacant" ? "#a9b58a" :
+              use === "res" ? "#a3bd7a" : "#c3c7ac";
+      }
+    };
+  })();
+
+  // ---- [v48] 주차장 렌더 — 콘크리트 바닥 + 주차선 + 중앙 통로 -----------------
+  function drawParkingLot48(t) {
+    B.fillStyle = "#c6c3b8", B.fillRect(t.x, t.y, t.w, t.h);
+    B.strokeStyle = "rgba(60,58,52,.28)", B.lineWidth = 1, B.strokeRect(t.x + .5, t.y + .5, t.w - 1, t.h - 1);
+    // P 표지 + 장애인(파랑)/EV(초록) 배색 주차면
+    B.save();
+    B.fillStyle = "#2a5a9a", B.fillRect(t.x + 3, t.y + 3, 18, 18);
+    B.fillStyle = "#f4f7fb", B.font = "bold 12px ui-monospace, Menlo, Consolas, monospace";
+    B.textAlign = "center", B.textBaseline = "middle", B.fillText("P", t.x + 12, t.y + 13);
+    B.restore();
+    const step = 34;
+    if (t.w >= t.h) {
+      const aisle = Math.max(22, t.h * .28), stall = (t.h - aisle) / 2, y1 = t.y + stall, y2 = t.y + t.h - stall;
+      B.fillStyle = "#3a6ea8", B.fillRect(t.x + 24, t.y + 5, 26, stall - 10);
+      B.fillStyle = "#3a8a5a", B.fillRect(t.x + 58, t.y + 5, 26, stall - 10);
+      B.strokeStyle = "rgba(255,255,255,.72)", B.lineWidth = 1.2, B.beginPath();
+      for (let x = t.x + 16; x < t.x + t.w - 10; x += step) {
+        B.moveTo(x, t.y + 5), B.lineTo(x, y1 - 4);
+        B.moveTo(x, y2 + 4), B.lineTo(x, t.y + t.h - 5);
+      }
+      B.moveTo(t.x + 6, y1), B.lineTo(t.x + t.w - 6, y1);
+      B.moveTo(t.x + 6, y2), B.lineTo(t.x + t.w - 6, y2);
+    } else {
+      const aisle = Math.max(22, t.w * .28), stall = (t.w - aisle) / 2, x1 = t.x + stall, x2 = t.x + t.w - stall;
+      B.fillStyle = "#3a6ea8", B.fillRect(t.x + 5, t.y + 24, stall - 10, 26);
+      B.fillStyle = "#3a8a5a", B.fillRect(t.x + 5, t.y + 58, stall - 10, 26);
+      B.strokeStyle = "rgba(255,255,255,.72)", B.lineWidth = 1.2, B.beginPath();
+      for (let y = t.y + 16; y < t.y + t.h - 10; y += step) {
+        B.moveTo(t.x + 5, y), B.lineTo(x1 - 4, y);
+        B.moveTo(x2 + 4, y), B.lineTo(t.x + t.w - 5, y);
+      }
+      B.moveTo(x1, t.y + 6), B.lineTo(x1, t.y + t.h - 6);
+      B.moveTo(x2, t.y + 6), B.lineTo(x2, t.y + t.h - 6);
+    }
+    B.stroke();
+    if (t.w >= t.h) {
+      const aisle = Math.max(22, t.h * .28);
+      B.fillStyle = "rgba(0,0,0,.04)", B.fillRect(t.x + 4, t.y + (t.h - aisle) / 2, t.w - 8, aisle);
+    } else {
+      const aisle = Math.max(22, t.w * .28);
+      B.fillStyle = "rgba(0,0,0,.04)", B.fillRect(t.x + (t.w - aisle) / 2, t.y + 4, aisle, t.h - 8);
+    }
+  }
+
+  // ---- [v48] 앵커 렌더 — 산책로/광장/운동장/놀이터 (2단계부터 표시) ----------
+  function drawCityAnchors48(e, a, l, o) {
+    if (CITY48_STAGE < 2) return;
+    const vis = (x, y, w, h) => !(x > l || y > o || x + w < e || y + h < a);
+    const pave = (x, y, w, h) => {
+      B.fillStyle = "#d8d4c8", B.fillRect(x, y, w, h);
+      B.strokeStyle = "rgba(120,115,105,.28)", B.lineWidth = 1, B.strokeRect(x + .5, y + .5, w - 1, h - 1);
+      B.strokeStyle = "rgba(120,115,105,.10)", B.beginPath();
+      for (let gx = x + 28; gx < x + w; gx += 28) B.moveTo(gx, y), B.lineTo(gx, y + h);
+      for (let gy = y + 28; gy < y + h; gy += 28) B.moveTo(x, gy), B.lineTo(x + w, gy);
+      B.stroke();
+    };
+    for (const p of CITY48.parkPaths)
+      if (vis(p.x, p.y, p.w, p.h)) pave(p.x, p.y, p.w, p.h);
+    for (const c of CITY48.plazaCircles) {
+      if (!vis(c.x - c.r - 4, c.y - c.r - 4, c.r * 2 + 8, c.r * 2 + 8)) continue;
+      B.fillStyle = "#d8d4c8", B.beginPath(), B.arc(c.x, c.y, c.r, 0, t), B.fill();
+      B.strokeStyle = "#b4afa2", B.lineWidth = 3, B.beginPath(), B.arc(c.x, c.y, c.r - 2, 0, t), B.stroke();
+      B.strokeStyle = "rgba(120,115,105,.3)", B.lineWidth = 1.2, B.beginPath(), B.arc(c.x, c.y, c.r - 16, 0, t), B.stroke();
+      if ("overlook" === c.type) {
+        B.strokeStyle = "rgba(90,95,90,.35)", B.lineWidth = 2, B.beginPath(), B.arc(c.x, c.y, c.r - 28, 0, t), B.stroke();
+        B.strokeStyle = "rgba(90,95,90,.22)", B.lineWidth = 1.2, B.beginPath();
+        for (let i = 0; i < 8; i++) {
+          const a2 = i / 8 * t;
+          B.moveTo(c.x + Math.cos(a2) * (c.r - 46), c.y + Math.sin(a2) * (c.r - 46));
+          B.lineTo(c.x + Math.cos(a2) * (c.r - 28), c.y + Math.sin(a2) * (c.r - 28));
+        }
+        B.stroke();
+      } else {
+        // 공원 중앙 분수
+        if (c.r > 80 && typeof drawFountain45 === "function") drawFountain45(c.x, c.y, Math.min(36, c.r * .38), 0);
+        else {
+          B.fillStyle = "rgba(0,0,0,.12)", B.beginPath(), B.ellipse(c.x + 3, c.y + 4, 10, 6, 0, 0, t), B.fill();
+        }
+      }
+    }
+    for (const s of CITY48.squares) {
+      if (!vis(s.x, s.y, s.w, s.h)) continue;
+      // 포켓파크는 잔디 + 십자 산책로(회색 슬래브로 보이던 문제 수정)
+      if ("pocket" === s.type) {
+        B.fillStyle = "#8fae62", B.fillRect(s.x, s.y, s.w, s.h);
+        B.strokeStyle = "rgba(90,120,70,.45)", B.lineWidth = 2, B.strokeRect(s.x + 1, s.y + 1, s.w - 2, s.h - 2);
+        B.fillStyle = "#d8d4c8";
+        B.fillRect(s.x + s.w / 2 - 7, s.y, 14, s.h);
+        B.fillRect(s.x, s.y + s.h / 2 - 7, s.w, 14);
+        continue;
+      }
+      pave(s.x, s.y, s.w, s.h);
+      const cx = s.x + s.w / 2, cy = s.y + s.h / 2;
+      if ("market" === s.type && typeof drawFountain45 === "function") drawFountain45(cx, cy, 26, 0);
+      else if ("gate" === s.type && typeof drawFountain45 === "function") drawFountain45(cx, cy, 20, 0);
+    }
+    // 운동장 — 잔디 블록 안 축구/필드 라인
+    for (const f of CITY48.fields) {
+      const x = f.x + 40, y = f.y + 40, w = f.w - 80, h = f.h - 80;
+      if (!vis(x, y, w, h)) continue;
+      B.fillStyle = "#7fa45a", B.fillRect(x, y, w, h);
+      B.strokeStyle = "rgba(255,255,255,.65)", B.lineWidth = 2, B.strokeRect(x, y, w, h);
+      const cx = x + w / 2, cy = y + h / 2;
+      B.beginPath(), B.moveTo(cx, y), B.lineTo(cx, y + h), B.stroke();
+      B.beginPath(), B.arc(cx, cy, Math.min(w, h) * .12, 0, t), B.stroke();
+      B.strokeRect(x + 8, cy - h * .22, w * .16, h * .44);
+      B.strokeRect(x + w - 8 - w * .16, cy - h * .22, w * .16, h * .44);
+      B.fillStyle = "rgba(255,255,255,.75)";
+      B.fillRect(x + 2, cy - 26, 6, 52);
+      B.fillRect(x + w - 8, cy - 26, 6, 52);
+    }
+    // 놀이터 — 잔디 블록 안 모래 놀이 영역
+    const pa = CITY48.playArea;
+    if (vis(pa.x, pa.y, pa.w, pa.h)) {
+      B.fillStyle = "#dccfa4", B.beginPath(), B.roundRect ? B.roundRect(pa.x, pa.y, pa.w, pa.h, 18) : B.rect(pa.x, pa.y, pa.w, pa.h), B.fill();
+      B.strokeStyle = "rgba(150,120,60,.35)", B.lineWidth = 2, B.stroke();
+      B.fillStyle = "rgba(180,150,90,.25)";
+      for (let i = 0; i < 18; i++) {
+        const px = pa.x + 18 + (i * 37) % (pa.w - 36), py = pa.y + 18 + (i * 53) % (pa.h - 36);
+        B.beginPath(), B.arc(px, py, 2.4, 0, t), B.fill();
+      }
+    }
+    // 시빅 캠퍼스 — 육상 트랙 + 그린 필드
+    for (const f of CITY48.civic) {
+      if (!vis(f.x, f.y, f.w, f.h)) continue;
+      const cx = f.x + f.w * 0.62, cy = f.y + f.h * 0.5, rx = f.w * 0.29, ry = f.h * 0.33;
+      B.fillStyle = "#8fae62", B.fillRect(f.x + 14, f.y + 14, f.w - 28, f.h - 28);
+      B.strokeStyle = "#c9a26a", B.lineWidth = 30, B.beginPath(), B.ellipse(cx, cy, rx, ry, 0, 0, t), B.stroke();
+      B.strokeStyle = "rgba(255,255,255,.55)", B.lineWidth = 1.2, B.beginPath(), B.ellipse(cx, cy, rx + 15, ry + 15, 0, 0, t), B.stroke();
+      B.strokeStyle = "rgba(255,255,255,.4)", B.beginPath(), B.ellipse(cx, cy, rx - 15, ry - 15, 0, 0, t), B.stroke();
+      B.fillStyle = "#7fa45a", B.beginPath(), B.ellipse(cx, cy, rx - 16, ry - 16, 0, 0, t), B.fill();
+      B.strokeStyle = "rgba(255,255,255,.45)", B.lineWidth = 1.4, B.beginPath(), B.moveTo(cx - rx + 18, cy), B.lineTo(cx + rx - 18, cy), B.stroke();
+      B.strokeStyle = "rgba(255,255,255,.45)", B.beginPath(), B.arc(cx, cy, Math.min(rx, ry) * .28, 0, t), B.stroke();
+      // 학교 건물은 3단계에서 실제 st()로 배치된다(가짜 블록 제거).
+    }
+  }
+
+  // ---- [v48] 도시 디테일 — 차선 화살표·가로명 표지·속도 표지 -----------------
+  function drawCityDetails48(e, a, l, o) {
+    if (CITY48_STAGE < 2) return;
+    const vis = (x, y, w, h) => !(x > l || y > o || x + w < e || y + h < a);
+    const arrow = (x, y, ang) => {
+      if (!vis(x - 8, y - 16, 16, 32)) return;
+      B.save(), B.translate(x, y), B.rotate(ang);
+      B.fillStyle = "rgba(245,245,238,.72)";
+      B.fillRect(-1.6, -9, 3.2, 14);
+      B.beginPath(), B.moveTo(0, -16), B.lineTo(5.2, -7), B.lineTo(-5.2, -7), B.closePath(), B.fill();
+      B.restore();
+    };
+    for (const ix of CITY48.AX)
+      for (const iy of CITY48.AY) {
+        const off = CITY48.AH + CITY48.ASW + 70; // 횡단보도(±113) 밖으로
+        // 세로 대로 접근 — 북쪽(남행)은 서측 차로, 남쪽(북행)은 동측 차로
+        for (const lx of [ix - 44, ix - 15]) arrow(lx, iy - off, Math.PI);
+        for (const lx of [ix + 15, ix + 44]) arrow(lx, iy + off, 0);
+        // 가로 대로 접근 — 서쪽(동행)은 남측 차로, 동쪽(서행)은 북측 차로
+        for (const ly of [iy + 15, iy + 44]) arrow(ix - off, ly, Math.PI / 2);
+        for (const ly of [iy - 15, iy - 44]) arrow(ix + off, ly, -Math.PI / 2);
+        // 가로명 표지(모서리)
+        const sx = ix + CITY48.AH + CITY48.ASW + 24, sy = iy - CITY48.AH - CITY48.ASW - 50;
+        if (vis(sx - 16, sy - 20, 34, 34)) {
+          B.fillStyle = "#5a5f66", B.fillRect(sx - 1.5, sy, 3, 26);
+          B.fillStyle = "#2f6b47", B.fillRect(sx - 14, sy - 6, 28, 7), B.fillRect(sx - 3.5, sy - 18, 7, 28);
+          B.strokeStyle = "rgba(255,255,255,.55)", B.lineWidth = 1;
+          B.strokeRect(sx - 14, sy - 6, 28, 7), B.strokeRect(sx - 3.5, sy - 18, 7, 28);
+        }
+      }
+    // 속도 표지 2곳
+    for (const [sx, sy] of [[CITY48.AX[0] - CITY48.AH - CITY48.ASW - 22, CITY48.AY[0] + 140],
+    [CITY48.AX[0] + CITY48.AH + CITY48.ASW + 22, CITY48.AY[1] - 140]]) {
+      if (!vis(sx - 9, sy - 20, 18, 30)) continue;
+      B.fillStyle = "#5a5f66", B.fillRect(sx - 1, sy - 8, 2, 22);
+      B.fillStyle = "#f2f2ee", B.beginPath(), B.arc(sx, sy - 10, 7, 0, t), B.fill();
+      B.strokeStyle = "#c23a30", B.lineWidth = 1.6, B.beginPath(), B.arc(sx, sy - 10, 6, 0, t), B.stroke();
+    }
+  }
+
+  // ---- [v48] 남안 순환도로 렌더 (강 남쪽 초지 위에) -------------------------
+  function drawSouthRoads48() {
+    if (CITY48_STAGE < 2) return;
+    for (const r of CITY48.southRoads) {
+      B.fillStyle = "#6e6e72", B.fillRect(r.x, r.y, r.w, r.h);
+      B.strokeStyle = "rgba(255,255,255,.4)", B.lineWidth = 1;
+      if (r.main) B.beginPath(), B.moveTo(r.x + r.w / 2, r.y), B.lineTo(r.x + r.w / 2, r.y + r.h), B.stroke();
+      else B.beginPath(), B.moveTo(r.x, r.y + r.h / 2), B.lineTo(r.x + r.w, r.y + r.h / 2), B.stroke();
+    }
+  }
+
   // ===== [v27b] 지면 질감 데코(도로 제외 바닥 현실화) =================================
   // 블록 유형별 장식을 초기 1회 시드 생성해 저장하고, 지면 렌더 시 화면 안 아이템만 그린다.
   // 기존에는 블록·보도·주차장이 단색 fillRect라 전부 플라스틱처럼 보였다.
@@ -1247,10 +1894,13 @@ body.touch #slots{bottom:198px}
     sw: {},
     pk: {}
   };
-  for (let t = 0; t < J.length; t++)
-    for (let q = 0; q < Q.length; q++) {
-      const x0 = J[t][0], x1 = J[t][1], y0 = Q[q][0], y1 = Q[q][1],
-        tp = yt[t + "," + q], arr = [];
+  // [v48] 북부 재설계 — J/Q 대신 CITY48.blocks(슈퍼블록별 가변 블록)를 쓴다.
+  for (const blk48 of CITY48.blocks) {
+      const x0 = blk48.x, x1 = blk48.x + blk48.w, y0 = blk48.y, y1 = blk48.y + blk48.h,
+        // [v48] 새 블록 용도 — 주택은 잔디(park), 상업은 포장(plaza) 질감을 재사용한다.
+        raw48 = blk48.use,
+        tp = raw48 === "res" || raw48 === "play" || raw48 === "wood" || raw48 === "field" ? "park" :
+          raw48 === "com" ? "plaza" : raw48 === "civic" ? "school" : raw48, arr = [];
       if ("park" === tp) {
         for (let k = 0; k < 12; k++) arr.push({
           k: "b",
@@ -1336,6 +1986,47 @@ body.touch #slots{bottom:198px}
           l: e(22, 48),
           a: e(.7, 1.3)
         });
+      } else if ("play" === tp) {
+        // [v48] 놀이터 — 모래 바닥 얼룩 + 작은 자갈
+        for (let k = 0; k < 8; k++) arr.push({
+          k: "b",
+          x: e(x0 + 14, x1 - 14),
+          y: e(y0 + 14, y1 - 14),
+          rx: e(20, 46),
+          ry: e(14, 30),
+          rot: e(0, 3),
+          c: Math.random() < .5 ? "#d9c894" : "#cfbd86",
+          a: e(.3, .5)
+        });
+        for (let k = 0; k < 10; k++) arr.push({
+          k: "b",
+          x: e(x0 + 12, x1 - 12),
+          y: e(y0 + 12, y1 - 12),
+          rx: e(2, 4),
+          ry: e(1.5, 3),
+          rot: e(0, 3),
+          c: "#a99572",
+          a: e(.35, .6)
+        });
+      } else if ("vacant" === tp) {
+        // [v48] 공터 — 마른 풀·흙 얼룩
+        for (let k = 0; k < 10; k++) arr.push({
+          k: "b",
+          x: e(x0 + 16, x1 - 16),
+          y: e(y0 + 16, y1 - 16),
+          rx: e(22, 54),
+          ry: e(14, 34),
+          rot: e(0, 3),
+          c: Math.random() < .5 ? "#b3b184" : "#c0b48c",
+          a: e(.28, .45)
+        });
+        for (let k = 0; k < 9; k++) arr.push({
+          k: "t",
+          x: e(x0 + 14, x1 - 14),
+          y: e(y0 + 14, y1 - 14),
+          s: e(.7, 1.2),
+          ph: e(0, 6)
+        });
       } else {
         // shops/food/market/strip — 잡다한 아스팔트·흙 얼룩과 균열
         for (let k = 0; k < 9; k++) arr.push({
@@ -1366,7 +2057,7 @@ body.touch #slots{bottom:198px}
           a: e(.3, .45)
         });
       }
-      gDeco.blk[t + "," + q] = arr
+      gDeco.blk[blk48.i] = arr
     }
   for (let i = 0; i < et.length; i++) {
     const w = et[i], arr = [];
@@ -1427,7 +2118,11 @@ body.touch #slots{bottom:198px}
       RIVER_Y1 = 4205,
       RIVER_CY = (RIVER_Y0 + RIVER_Y1) / 2,
       BRIDGE_W = 220;
-    const BRIDGES = [1400, 3400, 5400].map(x => ({ x: x, y: RIVER_Y0, w: BRIDGE_W, h: RIVER_Y1 - RIVER_Y0 }));
+    // [v48] 중앙 대로(x=3800)와 동쪽 이면도로(x=5100)에 교량을 둔다.
+    const BRIDGES = [
+      { x: 3800, y: RIVER_Y0, w: 220, h: RIVER_Y1 - RIVER_Y0 },
+      { x: 5100, y: RIVER_Y0, w: 150, h: RIVER_Y1 - RIVER_Y0 }
+    ];
 
     // 결정적 난수 — 새로고침마다 도시가 바뀌지 않게
     let seed = 0x2f6e2b1 >>> 0;
@@ -1447,9 +2142,8 @@ body.touch #slots{bottom:198px}
 
     const minorRoads = [], minorCross = [], landmarks = [];
     const plazas = [], trees = [];
-    const roundabouts = [
-      { x: 5400, y: 1500, r: 112, type: "monument" }               // 북동
-    ];
+    // [v48] 북부 재설계 — 원형교차로는 두지 않는다(교차점은 모두 직선 신호 교차로).
+    const roundabouts = [];
     const noSignals = {};
     for (const r of roundabouts) noSignals[r.x + "," + r.y] = 1;
 
@@ -1547,31 +2241,15 @@ body.touch #slots{bottom:198px}
       occupied.push({ x: x, y: y, w: w, h: h });
       return b;
     }
-    landmark(2515, 1615, 340, 160, "#c8c0b0", "시립미술관", "museum", "#ddd8cc", 70);
-    landmark(4515, 1655, 620, 560, "#7a8a5a", "시립 스타디움", "stadium", "#5f7a4f", 90);
-    // [v41d] 북동 추가 랜드마크 — 도서관 / 중앙시장
-    landmark(5540, 1650, 430, 320, "#b0a88a", "시립도서관", "library", "#e2dccc", 70);
-    landmark(6580, 1660, 340, 300, "#b58a5a", "중앙시장", "market", "#e6d6b8", 80);
+    // [v48] 랜드마크는 3단계(건물)에서 새 블록에 맞춰 배치한다.
 
     // ---- 광장 (건물 배치 전에 정의) --------------------------------------
-    plazas.push(
-      { x: 7050, y: 1850, r: 88, type: "garden" },
-      // [v47] 북서 분수 광장 — 블록(1495..2305 × 2695..3605)의 남쪽을 가득 채우는
-      //   대형 원형 광장. r=360이면 생성 건물·골목이 모두 비켜서고, 북쪽 원도심
-      //   주택 열(…2885) 바로 아래까지 닿는다.
-      { x: 1900, y: 3245, r: 360, type: "fountain" },
-      { x: 4550, y: 3350, r: 78, type: "garden" },
-      { x: 7047, y: 950, r: 92, type: "fountain" }, // 북동 공원 중앙광장
-      { x: 4050, y: 1000, r: 70, type: "garden" },   // 북동 포켓파크
-      { x: 3800, y: 3000, r: 130, type: "grand" }    // 지도 중앙 원형광장(교차로 제거 후)
-    );
-    // 북동 공원 — 십자 산책로 + 연못
+    // [v48] 북부 재설계 — 광장은 두지 않는다. 공원/놀이터는 CITY48 블록 용도로 만든다.
+    //   기존 분수 광장/그랜드 광장 배우·연출(46/95)은 이 빈 목록을 보고 스스로 쉰다.
+    // 북동 공원 — 연못(지형)만 유지하고, 십자 산책로는 3단계에서 새 공원 블록에 놓는다.
     const nePark = {
-      x: 6495, y: 495, w: 1105, h: 910,
-      paths: [
-        { x: 6535, y: 926, w: 1025, h: 46 },
-        { x: 7012, y: 535, w: 46, h: 830 }
-      ],
+      x: 6354, y: 574, w: 1246, h: 581,
+      paths: [],
       pond: { x: 6760, y: 760, rx: 105, ry: 62 }
     };
 
@@ -1699,39 +2377,9 @@ body.touch #slots{bottom:198px}
       }
     }
 
-    // NW 원도심은 그대로. 새 지구만 격자 간격으로 결을 다르게 준다(골목은 일직선 정렬).
-    // NE — 조밀 격자(세로 300 / 가로 320)
-    genDistrict(3800, W, 0, 3000, 300, 320, roofPal[0], 0.08);
-    // SW 강북 띠 — 가로 골목만(280)
-    genDistrict(0, 3800, 3000, RIVER_Y0, 0, 280, roofPal[1], 0.10);
-    // SE 강북 띠 — 세로 골목만(300)
-    genDistrict(3800, W, 3000, RIVER_Y0, 300, 0, roofPal[2], 0.10);
-
-    // [v41d] 아래 도시는 비운다 — 강 남쪽에는 도로·건물을 만들지 않는다(초지).
-    //  (강변 산책로/오버룩만 유지)
-
-    // [v41d] 북동 정원 — 대로변 가로수 + 공원 내부 수목
-    for (const x of [4250, 5400, 6300])
-      for (let y = 140; y < 2920; y += 170) {
-        if ($.some(hy => Math.abs(y - hy) < 120)) continue;
-        if (roundabouts.some(r => Math.hypot(x - r.x, y - r.y) < (r.rx || r.r) + 40)) continue;
-        trees.push({ x: x - 88, y: y, r: 5 + rnd() * 2.5 }, { x: x + 88, y: y, r: 5 + rnd() * 2.5 });
-      }
-    for (const y of [400, 1500, 2600])
-      for (let x = 3900; x < 7500; x += 170) {
-        if (N.some(nx => Math.abs(x - nx) < 120)) continue;
-        if (roundabouts.some(r => Math.hypot(x - r.x, y - r.y) < (r.rx || r.r) + 40)) continue;
-        trees.push({ x: x, y: y - 88, r: 5 + rnd() * 2.5 }, { x: x, y: y + 88, r: 5 + rnd() * 2.5 });
-      }
-    for (let gy = 560; gy < 1360; gy += 110)
-      for (let gx = 6570; gx < 7560; gx += 115) {
-        const x = gx + (rnd() - .5) * 26, y = gy + (rnd() - .5) * 26;
-        if (Math.hypot(x - 7047, y - 950) < 112) continue;
-        if (((x - 6760) / 120) ** 2 + ((y - 760) / 78) ** 2 < 1) continue;
-        if (x > 7010 && x < 7075) continue;
-        if (y > 915 && y < 982) continue;
-        trees.push({ x: x, y: y, r: 5 + rnd() * 2.5 });
-      }
+    // [v48] 기존 확장 지구의 절차 생성 건물·골목·가로수는 전부 제거했다.
+    //   새 북부 격자는 src/24-city48.js가 만들고, 건물은 3단계에서 새 블록에만 놓는다.
+    //   남쪽 초지(y>4205)는 그대로 비워 둔다.
     // ---- 굴곡 강 + 수변(잔디/모래/산책로) --------------------------------
     // 중심선: 완만한 두 사인파(진폭 42). 폭도 74..88로 완만히 넓고 좁아진다.
     // 수변 총 폭(강+모래+잔디+산책로) = 최대 88+70=158 < 205(강 띠 반폭) → 도로 침범 없음.
@@ -1780,23 +2428,14 @@ body.touch #slots{bottom:198px}
       const yc = riverCenter(x), w = riverHalf(x);
       lamps.push({ x: x, y: yc - (w + 58) }, { x: x, y: yc + (w + 58) });
     }
-    // 강변/산책로 가로수
-    for (let x = 110; x < W - 110; x += 190) {
-      if (BRIDGES.some(b => Math.abs(x - b.x) < 180)) continue;
-      const yc = riverCenter(x), w = riverHalf(x), jx = x + (rnd() - .5) * 40;
-      trees.push({ x: jx, y: yc - (w + 42), r: 6 + rnd() * 3 });
-      trees.push({ x: jx, y: yc + (w + 42), r: 6 + rnd() * 3 });
-    }
-    for (const is of river.islands) trees.push({ x: is.x + (rnd() - .5) * 12, y: is.y, r: 6.5 });
-    // 강과 만나는 비-다리 도로 끝 — 강변 광장(오버룩)으로 마무리한다.
+    // [v48] 강변 가로수/오버룩 — 교량이 없는 2500 이면도로 끝은 전망광장으로 마무리.
     const bridgeXs = new Set(BRIDGES.map(b => b.x)), overlooks = [];
     for (const nx of N) {
       if (bridgeXs.has(nx)) continue;
-      const yc = riverCenter(nx), w = riverHalf(nx);
+    }
+    {
+      const nx = 2500, yc = riverCenter(nx), w = riverHalf(nx);
       overlooks.push({ x: nx, y: yc - (w + 58), dir: -1, w: w });
-      overlooks.push({ x: nx, y: yc + (w + 58), dir: 1, w: w });
-      trees.push({ x: nx - 52, y: yc - (w + 58), r: 5.5 }, { x: nx + 52, y: yc - (w + 58), r: 5.5 });
-      trees.push({ x: nx - 52, y: yc + (w + 58), r: 5.5 }, { x: nx + 52, y: yc + (w + 58), r: 5.5 });
     }
 
 
@@ -1832,6 +2471,9 @@ body.touch #slots{bottom:198px}
     const bridgeClear = BRIDGES.map(b => ({
       x: b.x - 70, y: RIVER_Y0 - 245, w: 140, h: (RIVER_Y1 - RIVER_Y0) + 490
     }));
+
+    // [v48] 검수/2단계 수목 — 가로수·공원·공터·마당 나무 (충돌 없는 시각 요소)
+    for (const tr of CITY48.trees) trees.push(tr);
 
     return {
       W: W, H: H,
@@ -1939,7 +2581,7 @@ body.touch #slots{bottom:198px}
       h: 230,
       name: "편의점",
       enter: !0,
-      doorSide: "t",
+      doorSide: "b",
       doorPos: 715,
       doorW: 50,
       floor: "#e8e4dc",
@@ -1967,7 +2609,7 @@ body.touch #slots{bottom:198px}
     Rt = st({
       x: 1560,
       y: 1650,
-      w: 480,
+      w: 380,
       h: 250,
       enter: !1,
       sign: "학교",
@@ -2024,7 +2666,9 @@ body.touch #slots{bottom:198px}
       for (const l of t.winPts) l.x += e, l.y += a;
       void 0 !== t.doorPos && (t.doorPos += e), t.x += e, t.y += a
     }(t, e - t.x, a - t.y);
-  Wt(vt, 640, 515), Wt(Mt, 1515, 515), Wt(Tt, 1515, 1055), Wt(kt, 2515, 515), Wt(wt, 2945, 1075), Wt(St, 515, 1615), Wt(Pt, 840, 1615), Wt(Rt, 1515, 1615), Wt(At, 1910, 515),
+  // [v48] 3단계 — 기능 건물 10채를 새 북부 도시의 블록/도로 접면에 맞춰 배치.
+  //   (은행·총포상·식당·차량판매·PC·편의점·마트·학교·경찰서·병원)
+  Wt(vt, 1660, 1850), Wt(Mt, 1680, 1380), Wt(Tt, 6060, 1960), Wt(kt, 2080, 1380), Wt(wt, 5560, 40), Wt(St, 5200, 40), Wt(Pt, 4490, 3400), Wt(Rt, 6380, 60), Wt(At, 2600, 2700), Wt(Ct, 2590, 800),
     function() {
       {
         const t = vt;
@@ -3069,34 +3713,10 @@ body.touch #slots{bottom:198px}
       seed: Math.random()
     })
   }
-  Bt(515, 515, 110, 400, "상가", "#5a5a6a"), Bt(1175, 515, 110, 400, "상가", "#5a5a6a"), // [v21] 병원(760,1078 ~ 1280,1400)과 겹치던 오피스 건물은 삭제, 아파트는 축소 — 병원 안에 건물이 들어앉은 문제 제거
-  Bt(515, 1185, 240, 200, "아파트", "#4a5a6a"), Bt(1990, 1055, 295, 330, "아파트", "#4a5a6a"), Bt(2870, 515, 415, 270, "상가", "#5a5a6a"), Bt(2515, 1075, 415, 310, "학원", "#6a4a6a"), Bt(515, 2255, 250, 230, "아파트", "#4a5a6a"), Bt(780, 2255, 240, 230, "상가", "#5a5a6a"), Bt(1035, 2255, 250, 230, "아파트", "#4a5a6a"), Bt(2010, 1615, 275, 250, "체육관", "#3a6a4a");
-  for (const t of [495, 1495, 2495])
-    for (let e = 0; e < 3; e++) Et(t + 50 + 270 * e, 115, 230, 170), Et(t + 50 + 270 * e, 2715, 230, 170);
-  Et(85, 115, 200, 170), Et(3515, 115, 200, 170), Et(85, 2715, 200, 170), Et(3515, 2715, 200, 170);
-  for (const t of [495, 1595])
-    for (let e = 0; e < 3; e++) Et(85, t + 70 + 270 * e, 200, 230), Et(3515, t + 70 + 270 * e, 200, 230);
-  const Ht = [{
-    x: 495,
-    y: 915,
-    w: 810,
-    h: 270
-  }, {
-    x: 1495,
-    y: 805,
-    w: 810,
-    h: 250
-  }, {
-    x: 2495,
-    y: 785,
-    w: 810,
-    h: 290
-  }, {
-    x: 495,
-    y: 1955,
-    w: 810,
-    h: 300
-  }];
+  // [v48] 기존 배경 건물·주택·공원 블록은 전부 밀었다. 새 건물은 3단계에서
+  //   CITY48 블록(용도/도로 접면)에만 놓는다. Ht는 새 상업 코어 주차장으로 채운다.
+  const Ht = [];
+  for (const p of CITY48.parkingLots) Ht.push({ x: p.x, y: p.y, w: p.w, h: p.h });
 
   function zt(t, e, a) {
     for (const l of it)
@@ -3113,22 +3733,11 @@ body.touch #slots{bottom:198px}
       hp: 200
     })
   }
-  qt(Ot, Dt, 730, 6), qt(Ot, Dt, 6, 510), qt(2239, Dt, 6, 510), qt(Ot, 2429, 320, 6), // [v29] 골대 정위치(#14) — 골라인(그림 1575/2185)에 맞춘다. 기존(1549/2191)은 필드
-  // 라인보다 26px 바깥에 떠 있어 골대가 쓰러진 것처럼 보였다. 네트는 골라인 밖(필드 밖).
-  qt(1915, 2429, 330, 6), ct(1555, 2146, 20, 68, "goal", {
-    solid: !0,
-    mat: "metal",
-    hp: 240,
-    mouth: 1
-  }), ct(2185, 2146, 20, 68, "goal", {
-    solid: !0,
-    mat: "metal",
-    hp: 240,
-    mouth: -1
-  });
+  // [v48] 1·2단계 — 옛 운동장 울타리/골대/경기는 쉰다(3단계에서 공원·놀이터에 재배치).
+  //   공은 화면 밖 임시 구역에 둔다(물리 코드는 그대로 살아 있음).
   const Ft = {
-    x: 1880,
-    y: 2180,
+    x: -9999,
+    y: -9999,
     vx: 0,
     vy: 0,
     rot: 0
@@ -3139,7 +3748,7 @@ body.touch #slots{bottom:198px}
   const soccer = {
     on: !1,
     t: 0,
-    nextT: e(35, 80),
+    nextT: 1e9,
     members: []
   };
   function soccerSpawn() {
@@ -3240,100 +3849,11 @@ body.touch #slots{bottom:198px}
     }))
   }
   const Zt = [];
-  for (const t of Ht) {
-    for (let e = t.x + 90; e < t.x + t.w - 60; e += 150) Ut(e, t.y + 16), Ut(e + 75, t.y + t.h - 16);
-    for (let e = t.x + 150; e < t.x + t.w - 120; e += 240) _t(e, t.y + 52, -Math.PI / 2), _t(e + 100, t.y + t.h - 52, Math.PI / 2);
-    $t(t.x + 40, t.y + 30), $t(t.x + t.w - 40, t.y + t.h - 30)
-  }
-  for (const t of N)
-    for (const e of $) Vt(t - _ - U - 12, e - _ - U - 12), Vt(t + _ + U + 12, e + _ + U + 12);
-  for (const t of $)
-    for (const [e, a] of Y(N, j))
-      for (let l = e + 260; l < a - 100; l += 520) Vt(l, t - _ - U - 12);
-  for (const [t, e] of [
-      [520, 350],
-      [1340, 1260],
-      [1460, 1780],
-      [2340, 1160],
-      [2460, 1880],
-      [3345, 430],
-      [3345, 2290],
-      [700, 1440],
-      [2280, 2440],
-      [3120, 1450]
-    ]) Nt(t, e);
-  for (const [t, e] of [
-      [1030, 990],
-      [1830, 910],
-      [2e3, 1310],
-      [2800, 900],
-      [3200, 1270],
-      [890, 1640],
-      [1180, 1930],
-      [2660, 1630],
-      [1990, 2500]
-    ]) $t(t, e);
-  for (const [t, e, a] of [
-      [820, 1120, 0],
-      [960, 1120, 0],
-      [1100, 1120, 0],
-      [1240, 760, Math.PI / 2],
-      [2660, 1790, 0],
-      [3060, 2320, 0],
-      [2900, 2320, 0],
-      [2740, 2320, 0],
-      [660, 1210, Math.PI / 2],
-      [2260, 1160, Math.PI / 2]
-    ]) _t(t, e, a);
-  for (let t = 0; t < 13; t++) {
-    const t = e(2540, 3260),
-      a = e(1640, 2460);
-    mt(t, a, 40) || Ut(t, a)
-  }
-  for (const [t, e] of [
-      [120, 400],
-      [120, 900],
-      [120, 1500],
-      [120, 2100],
-      [120, 2700],
-      [3700, 400],
-      [3700, 1100],
-      [3700, 2300],
-      [3700, 2780],
-      [500, 290],
-      [980, 290],
-      [1880, 290],
-      [2760, 290],
-      [3230, 290],
-      [560, 2950],
-      [1060, 2950],
-      [1960, 2950],
-      [3060, 2950],
-      [900, 1640],
-      [1290, 1700],
-      [560, 2560],
-      [2260, 640],
-      [2260, 900]
-    ]) Ut(t, e);
+  // [v48] 도로변 가로수·가로등·소화전·벤치·쓰레기통·맨홀은 1·2단계에서 모두 치웠다.
+  //   3단계에서 새 블록 경계/공원/놀이터에 맞춰 다시 배치한다(함수 Vt/Nt/$t/_t/Ut는 유지).
   const Xt = [];
-  for (let t = 0; t < 12; t++) {
-    const t = Math.random() < .5,
-      l = N[a(0, N.length - 1)],
-      o = $[a(0, $.length - 1)];
-    Xt.push(t ? {
-      x: l + e(-40, 40),
-      y: e(120, 2880)
-    } : {
-      x: e(120, 3680),
-      y: o + e(-40, 40)
-    })
-  }
-  const Yt = {
-    x: 4700,
-    y: 260,
-    w: 560,
-    h: 760
-  };
+  // [v48] 하수도 은신처 — 남서 주거 블록 안의 울타리 구역(CITY48.sewer).
+  const Yt = CITY48.sewer;
   X(Yt.x - 40, Yt.y - 40, Yt.w + 80, 40, "concrete", {
     wall: 1
   }), X(Yt.x - 40, Yt.y + Yt.h, Yt.w + 80, 40, "concrete", {
@@ -3348,7 +3868,7 @@ body.touch #slots{bottom:198px}
     const e = Xt[t];
     Jt.push({
       x: Yt.x + 36,
-      y: Yt.y + 150 + 230 * t,
+      y: Yt.y + 120 + 160 * t,
       mx: e.x,
       my: e.y
     })
@@ -3365,11 +3885,11 @@ body.touch #slots{bottom:198px}
     solid: !0,
     mat: "metal",
     hp: 70
-  }), ct(Yt.x + 210, Yt.y + 700, 14, 14, "trash", {
+  }), ct(Yt.x + 210, Yt.y + 440, 14, 14, "trash", {
     solid: !0,
     mat: "metal",
     hp: 55
-  }), ct(Yt.x + 430, Yt.y + 660, 14, 14, "trash", {
+  }), ct(Yt.x + 430, Yt.y + 400, 14, 14, "trash", {
     solid: !0,
     mat: "metal",
     hp: 55
@@ -3531,78 +4051,65 @@ body.touch #slots{bottom:198px}
       bx: xt + (pt - 24) * Math.cos(t),
       by: gt + (ut - 24) * Math.sin(t)
     })),
+    // [v48] 거지/청소부/양아치의 생활 앵커를 새 도시(공원·상업 코어·이면도로 보도)로 옮긴다.
     be = [{
-      x: 1310,
-      y: 1425,
+      x: 6580,
+      y: 900,
       f: -Math.PI / 2
     }, {
-      x: 2960,
-      y: 2550,
+      x: 620,
+      y: 3370,
       f: Math.PI / 2
     }],
     me = [{
       a: {
-        x: 560,
-        y: 1010
+        x: 1300,
+        y: 1946
       },
       b: {
-        x: 1240,
-        y: 1010
+        x: 1700,
+        y: 1946
       }
     }, {
       a: {
-        x: 2560,
-        y: 1700
+        x: 5400,
+        y: 1946
       },
       b: {
-        x: 3260,
-        y: 1700
+        x: 5800,
+        y: 1946
       }
     }],
     ve = [{
-      x: 2890,
-      y: 1412
+      x: 2700,
+      y: 1400
     }, {
-      x: 1150,
-      y: 2160
+      x: 4900,
+      y: 2400
     }],
+    // [v48] 버스 정류장 — 중앙 대로·가로 대로 + 좌우 2차로 둘레. 60-v30core의 노선과 짝.
     Me = [{
-      x: 1150,
-      y: 479,
+      x: 3000,
+      y: 1330,
       f: -Math.PI / 2
     }, {
-      x: 2350,
-      y: 318,
+      x: 4500,
+      y: 1330,
+      f: -Math.PI / 2
+    }, {
+      x: 5054,
+      y: 1900,
+      f: 0
+    }, {
+      x: 4000,
+      y: 2470,
       f: Math.PI / 2
     }, {
-      x: 700,
-      y: 1411,
-      f: Math.PI / 2
-    }, {
-      x: 2450,
-      y: 1589,
-      f: -Math.PI / 2
-    }, {
-      x: 2950,
-      y: 2689,
-      f: -Math.PI / 2
+      x: 2546,
+      y: 1900,
+      f: 0
     }].map(t => (t.wx = t.x + 16 * Math.cos(t.f), t.wy = t.y + 16 * Math.sin(t.f), t));
-  {
-    let t = 0;
-    for (; pe.length < 3 && t++ < 80;) {
-      const t = ge();
-      pe.some(e => Math.hypot(e.x - t.x, e.y - t.y) < 680) || pe.push(t)
-    }
-  }
-  for (const t of pe) {
-    const e = t.vert ? 26 : 60,
-      a = t.vert ? 60 : 26;
-    ct(t.x - e / 2, t.y - a / 2, e, a, "stall", {
-      solid: !0,
-      mat: "wood",
-      hp: 90
-    })
-  }
+  // [v48] 노점(pe)은 1·2단계에서 쉰다. 3단계에서 상업 블록 보도에 다시 놓는다.
   for (const t of Me) ct(t.x - 6, t.y - 6, 12, 12, "busstop", {
     solid: !0,
     mat: "metal",
@@ -3949,36 +4456,31 @@ body.touch #slots{bottom:198px}
       }
     }];
 
+  // [v48] 시민/경찰/구급의 목적지 샘플러 — 새 도시 전역을 돈다.
+  //  · 70%: 대로/이면도로 보도 바로 옆(도로 중심선 ±80px)
+  //  · 30%: 무작위 블록의 가장자리(건물이 들어설 안쪽을 피한 앞마당/보도 쪽)
   function We() {
     const t = Math.random();
-    if (t < .62) {
+    if (t < .7) {
       if (Math.random() < .5) {
-        const t = $[a(0, $.length - 1)];
+        const y = ($.length ? $ : [CITY48.AY[0]])[a(0, Math.max(0, ($.length || 1) - 1))];
         return {
-          x: e(80, 3720),
-          y: t + 80 * (Math.random() < .5 ? -1 : 1)
+          x: e(140, j - 140),
+          y: y + 80 * (Math.random() < .5 ? -1 : 1)
         }
       }
+      const x = (N.length ? N : [CITY48.AX[0]])[a(0, Math.max(0, (N.length || 1) - 1))];
       return {
-        x: N[a(0, N.length - 1)] + 80 * (Math.random() < .5 ? -1 : 1),
-        y: e(80, 2920)
+        x: x + 80 * (Math.random() < .5 ? -1 : 1),
+        y: e(140, CITY48.NORTH - 140)
       }
     }
-    if (t < .8) return {
-      x: e(2540, 3300),
-      y: e(1640, 2470)
-    };
-    if (t < .9) return {
-      x: e(1555, 2205),
-      y: e(1955, 2405)
-    };
-    {
-      const t = Ht[a(0, Ht.length - 1)];
-      return {
-        x: e(t.x + 40, t.x + t.w - 40),
-        y: e(t.y + 30, t.y + t.h - 30)
-      }
-    }
+    const b = CITY48.blocks[a(0, CITY48.blocks.length - 1)];
+    const side = a(0, 3);
+    if (side === 0) return { x: e(b.x + 24, b.x + b.w - 24), y: b.y + 26 };
+    if (side === 2) return { x: e(b.x + 24, b.x + b.w - 24), y: b.y + b.h - 26 };
+    if (side === 1) return { x: b.x + b.w - 26, y: e(b.y + 24, b.y + b.h - 24) };
+    return { x: b.x + 26, y: e(b.y + 24, b.y + b.h - 24) };
   }
   const Ie = {
       car: {
@@ -4081,22 +4583,7 @@ body.touch #slots{bottom:198px}
       }, n || {});
     return A.push(r), r
   }
-  for (const t of N)
-    for (let e = 0; e < 2; e++) {
-      const a = [Q[1][0] + 140, Q[2][0] + 240][e];
-      // [v26] 주차선을 도로 안쪽으로 — 기존(+9px)엔 차체 절반이 보도에 걸쳐 좁은 보도를
-      // 봉쇄했고, 건물 모서리와 겹치면 블록 주변 도로망이 네비 지역으로 파편화됐다(근원 수정).
-      Ee(Math.random() < .25 ? "taxi" : "car", t + _ - 20, a, Math.PI / 2 * (Math.random() < .5 ? 1 : -1), {})
-    }
-  for (const t of $) {
-    // [v41d] 강 남쪽(초지)에는 주차 차량을 두지 않는다.
-    if (t > 4205) continue;
-    for (let e = 0; e < 2; e++) {
-      const a = [J[1][0] + 180, J[2][0] + 300][e];
-      Ee(Math.random() < .25 ? "taxi" : "car", a, t + _ - 20, Math.random() < .5 ? 0 : Math.PI, {})
-    }
-  }
-  Ee("police", vt.x + vt.w / 2 + 110, vt.y + vt.h + 90, 0, {}), Ee("car", Tt.x + 315, Tt.y + 190, 0, {});
+  // [v48] 초기 주차 차량은 3단계(주차장/도로변)에서 다시 놓는다. 지금은 도로만 보인다.
   mergeGaps(), buildNav(), buildNavComp();
   const Be = "#15171b",
     He = "#3b3f46",
@@ -4909,15 +5396,16 @@ body.touch #slots{bottom:198px}
   //   - 헬스장에서 운동하면 Ua.str(힘)이 올라 피해가 세지고 스태미나 소모가 줄어든다.
   //   - 마트에서는 낚싯대·라이터·책·휘발유·운동화·자전거·공·손전등·기타를 판다.
   //   - 농구공은 T(인벤토리)에서 사용해 마우스 방향으로 슛. 골대에 들어가면 +2점.
+  // [v48] 3단계 — 남동 주거 블록(6004..7600 × 2645..3246)의 서쪽에 파워짐·종합마트.
   const GYM45 = st({
-      x: 2500,
-      y: 1790,
+      x: 6020,
+      y: 2680,
       w: 350,
       h: 440,
       name: "파워짐",
       enter: !0,
       doorSide: "b",
-      doorPos: 2675,
+      doorPos: 6195,
       doorW: 68,
       floor: "#c9b79a",
       sign: "파워짐",
@@ -4926,14 +5414,14 @@ body.touch #slots{bottom:198px}
       type: "gym"
     }),
     MART45 = st({
-      x: 2880,
-      y: 1790,
+      x: 6380,
+      y: 2680,
       w: 425,
       h: 440,
       name: "종합마트",
       enter: !0,
       doorSide: "b",
-      doorPos: 3092,
+      doorPos: 6592,
       doorW: 76,
       floor: "#e9e6de",
       sign: "종합마트",
@@ -4941,8 +5429,8 @@ body.touch #slots{bottom:198px}
       roofCol: "#6e7a6a",
       type: "mart"
     }),
-    COURT45 = { x: 2500, y: 2245, w: 800, h: 280 },
-    RIMS45 = [{ x: 2541, y: 2385 }, { x: 3259, y: 2385 }];
+    COURT45 = { x: 6050, y: 3380, w: 800, h: 280 },
+    RIMS45 = [{ x: 6091, y: 3520 }, { x: 6809, y: 3520 }];
 
   // 기존 공원 소품(나무·벤치·가로등)이 새 건물/코트 안에 걸리면 제거한다.
   // ct()가 만든 충돌벽(p.ob)도 함께 지워야 보이지 않는 벽이 남지 않는다.
@@ -5776,6 +6264,7 @@ body.touch #slots{bottom:198px}
 
   // ---- 광장 장식(강변 전구/깃발, 분수 주변 꽃잎) ---------------------------
   function drawPlazaDecor46() {
+    if (!EXP.plazas.length) return; // [v48] 새 북부 도시에는 광장이 없다
     const plazas = [PLAZA46.fp, PLAZA46.gp, PLAZA46.park].filter(Boolean),
       night = kn() > .15;
     // [v44] 강변 페스티벌(전구/깃발) 삭제 — 광장 연출은 광장 안에서만.
@@ -5825,7 +6314,8 @@ body.touch #slots{bottom:198px}
   }
 
   // ---- 광장 소품 -----------------------------------------------------------
-  {
+  // [v48] 새 북부 도시는 광장을 두지 않는다 — 소품/배우 생성도 함께 쉰다.
+  if (EXP.plazas.length) {
     const fp = PLAZA46.fp, gp = PLAZA46.gp, pk = PLAZA46.park;
     // [v47] 분수 광장이 r=80 → 360으로 커졌다. 예전 중앙 소품 배치(절대 px)를
     //   1.4배로 벌려 확대된 분수/광장 안에서 겹치지 않게 한다.
@@ -5953,7 +6443,7 @@ body.touch #slots{bottom:198px}
   }
 
   function initPlazaLife46() {
-    if (init46Done) return;
+    if (init46Done || !EXP.plazas.length) return; // [v48] 광장 없는 맵
     init46Done = !0;
     const fp = PLAZA46.fp, gp = PLAZA46.gp, pk = PLAZA46.park;
     // [v47] 분수 광장 확대(r 80→360)에 맞춰 배우 스폰 좌표를 1.4배로 벌린다.
@@ -6386,8 +6876,9 @@ body.touch #slots{bottom:198px}
     }
     // 건물 충돌벽(Z)과 그 안에 남은 소품·나무를 정리한다.
     for (let i = Z.length - 1; i >= 0; i--) if (gone.indexOf(Z[i].bld) >= 0) Z.splice(i, 1);
+    // [v48] 3단계 — 동부 서비스 도로(x=6000) 서쪽 필지에 재배치.
     const b = {
-      x: 505, y: 2238, w: 790, h: 262
+      x: 5156, y: 1960, w: 790, h: 262
     };
     const inside = (x, y) => x > b.x - 4 && x < b.x + b.w + 4 && y > b.y - 4 && y < b.y + b.h + 4;
     for (let i = ft.length - 1; i >= 0; i--) {
@@ -6407,7 +6898,7 @@ body.touch #slots{bottom:198px}
       name: "한빛 오피스",
       enter: !0,
       doorSide: "b",
-      doorPos: 900,
+      doorPos: 5551,
       doorW: 96,
       floor: "#e4e1d8",
       sign: "한빛 오피스",
@@ -6681,6 +7172,213 @@ body.touch #slots{bottom:198px}
     }
     return !1
   }
+
+  // ===== [v48] 3단계 — 새 블록에 상가·주택·디테일 채우기 =====================
+  //  · 상업 블록: 도로 접면을 따라 크기가 다른 상가를 빽빽하게(플랫 지붕, 간판).
+  //  · 주택 블록: 도로를 향해 작은 집을 줄지어(앞마당·울타리·뒷마당).
+  //  · 공원/숲/시빅/놀이터/공터 블록은 건물을 넣지 않는다.
+  //  · 기능 건물(병원·경찰서·은행·무기상점 등) 주변 80px는 비워 출입구/앞마당을 보장.
+  //  · 모든 배치는 점유 목록과 충돌 검사를 통과한 것만 추가한다(겹침 0).
+  (function () {
+    const W = CITY48.W, NORTH = CITY48.NORTH;
+    // 운동장 클럽하우스(작은 배경 건물) — 필지 모서리
+    st({ x: 40, y: 3100, w: 150, h: 100, enter: !1, type: "house", roofCol: "#8a7a62", sign: "클럽하우스", signCol: "#3a4a3a" });
+    const taken = [], built = [];
+    const put = (x, y, w, h, pad) => {
+      pad = pad || 0;
+      const r = { x: x - pad, y: y - pad, w: w + pad * 2, h: h + pad * 2 };
+      taken.push(r);
+      return r;
+    };
+    const putBuilt = (x, y, w, h) => built.push({ x: x, y: y, w: w, h: h });
+    // 기능 건물 — 출입구 쪽 여유(80px)를 남긴다.
+    for (const b of it) {
+      put(b.x, b.y, b.w, b.h, b.enter ? 80 : 10);
+      putBuilt(b.x, b.y, b.w, b.h);
+    }
+    // 하수도 울타리
+    put(CITY48.sewer.x - 44, CITY48.sewer.y - 44, CITY48.sewer.w + 88, CITY48.sewer.h + 88, 4);
+    putBuilt(CITY48.sewer.x - 44, CITY48.sewer.y - 44, CITY48.sewer.w + 88, CITY48.sewer.h + 88);
+    // 주차장·광장·공원 산책로·놀이 영역·농구장
+    for (const p of CITY48.parkingLots) put(p.x, p.y, p.w, p.h, 2);
+    for (const s of CITY48.squares) put(s.x, s.y, s.w, s.h, 2);
+    for (const p of CITY48.parkPaths) put(p.x, p.y, p.w, p.h, 2);
+    for (const c of CITY48.plazaCircles) put(c.x - c.r, c.y - c.r, c.r * 2, c.r * 2, 2);
+    put(CITY48.playArea.x, CITY48.playArea.y, CITY48.playArea.w, CITY48.playArea.h, 4);
+    if (typeof COURT45 !== "undefined") {
+      put(COURT45.x, COURT45.y, COURT45.w, COURT45.h, 8);
+      putBuilt(COURT45.x, COURT45.y, COURT45.w, COURT45.h);
+    }
+    // 도로·보도 — 어떤 건물도 도로/보도 위에 놓이지 않게
+    for (const r of tt) put(r.x, r.y, r.w, r.h, 1);
+    for (const r of et) put(r.x, r.y, r.w, r.h, 1);
+
+    const hit = (x, y, w, h) => {
+      for (const r of taken)
+        if (x < r.x + r.w && x + w > r.x && y < r.y + r.h && y + h > r.y) return true;
+      return false;
+    };
+    let seed = 0x7b1a44 >>> 0;
+    const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+    const shopCols = ["#8d9096", "#a09a8c", "#7f8a92", "#9a8f84", "#8c94a0", "#96908a", "#a89a82", "#8a8a7a"];
+    const shopSigns = ["상가", "카페", "식당", "분식", "치킨", "약국", "서점", "문구", "편의점", "세탁", "미용실", "부동산", "핸드폰", "베이커리", "국밥", "커피"];
+    const houseCols = ["#8a6a5a", "#7a8a6a", "#6a7a8a", "#9a8a5a", "#8a5a4a", "#7a6a7a", "#8a7a62", "#6e5a4a", "#5a5a62", "#7a6a5a"];
+    const newB = (x, y, w, h, opt) => {
+      if (x < 4 || y < 4 || x + w > W - 4 || y + h > NORTH - 4) return null;
+      if (hit(x, y, w, h)) return null;
+      const b = st(Object.assign({ x: x, y: y, w: w, h: h, enter: !1, roofCol: shopCols[0] }, opt));
+      put(x, y, w, h, 2);
+      putBuilt(x, y, w, h);
+      return b;
+    };
+    // 상가 — 도로 접면을 따라
+    const shopRow = (b, side) => {
+      if (side === "t" && b.y <= 2) return;
+      if (side === "l" && b.x <= 2) return;
+      if (side === "r" && b.x + b.w >= W - 2) return;
+      const inset = 8, gap = 8 + rnd() * 12;
+      let along = side === "t" || side === "b" ? b.x + inset : b.y + inset;
+      const end = side === "t" || side === "b" ? b.x + b.w - inset : b.y + b.h - inset;
+      while (along < end - 54) {
+        const len = Math.min(end - along, 90 + rnd() * 95);
+        if (len < 54) break;
+        const dep = 100 + rnd() * 45;
+        let x, y, w, h;
+        if (side === "t") { x = along; y = b.y + inset; w = len; h = dep; }
+        else if (side === "b") { x = along; y = b.y + b.h - inset - dep; w = len; h = dep; }
+        else if (side === "l") { x = b.x + inset; y = along; w = dep; h = len; }
+        else { x = b.x + b.w - inset - dep; y = along; w = dep; h = len; }
+        const sign = rnd() < .55 ? shopSigns[(rnd() * shopSigns.length) | 0] : "";
+        newB(x, y, w, h, {
+          style: "flat", type: "shop", roofCol: shopCols[(rnd() * shopCols.length) | 0],
+          sign: sign, signCol: "#3a3a44"
+        });
+        along += len + gap;
+      }
+    };
+    // 주택 — 도로를 향해 줄지어 + 앞마당 울타리
+    const fence = (x, y, w, h, side) => {
+      if (rnd() > .45) return;
+      const gate = 28;
+      if (side === "t" || side === "b") {
+        const fy = side === "t" ? y - 8 : y + h + 4, mid = x + w / 2;
+        const segs = [[x + 3, mid - gate / 2], [mid + gate / 2, x + w - 3]];
+        for (const [a, c] of segs) if (c - a > 6) ct(a, fy, c - a, 4, "fence", { solid: !0, mat: "metal", hp: 200 });
+      } else {
+        const fx = side === "l" ? x - 8 : x + w + 4, mid = y + h / 2;
+        const segs = [[y + 3, mid - gate / 2], [mid + gate / 2, y + h - 3]];
+        for (const [a, c] of segs) if (c - a > 6) ct(fx, a, 4, c - a, "fence", { solid: !0, mat: "metal", hp: 200 });
+      }
+    };
+    const houseRow = (b, side) => {
+      if (side === "t" && b.y <= 2) return;
+      if (side === "l" && b.x <= 2) return;
+      if (side === "r" && b.x + b.w >= W - 2) return;
+      const inset = 26 + rnd() * 10, gap = 24 + rnd() * 22;
+      const shortSide = (side === "t" || side === "b") ? b.h : b.w;
+      const dep = Math.min(190, Math.max(112, shortSide * .52));
+      let along = (side === "t" || side === "b" ? b.x : b.y) + 12;
+      const end = (side === "t" || side === "b" ? b.x + b.w : b.y + b.h) - 12;
+      while (along < end - 150) {
+        const len = Math.min(end - along, 175 + rnd() * 85);
+        if (len < 150) break;
+        let x, y, w, h;
+        if (side === "t") { x = along; y = b.y + inset; w = len; h = dep; }
+        else if (side === "b") { x = along; y = b.y + b.h - inset - dep; w = len; h = dep; }
+        else if (side === "l") { x = b.x + inset; y = along; w = dep; h = len; }
+        else { x = b.x + b.w - inset - dep; y = along; w = dep; h = len; }
+        const hb = newB(x, y, w, h, {
+          type: "house", roofCol: houseCols[(rnd() * houseCols.length) | 0], sign: ""
+        });
+        if (hb) fence(x, y, w, h, side);
+        along += len + gap;
+      }
+    };
+    for (const b of CITY48.blocks) {
+      if (b.use === "com") {
+        shopRow(b, "t"); shopRow(b, "b"); shopRow(b, "l"); shopRow(b, "r");
+      } else if (b.use === "res") {
+        houseRow(b, "t"); houseRow(b, "b"); houseRow(b, "l"); houseRow(b, "r");
+        // 강변 블록은 강 쪽(남측)에도 한 줄
+        if (b.y + b.h >= NORTH - 2) houseRow(b, "b");
+      }
+    }
+    // 뒷마당 창고 — 큰 주거 필지 중앙(집·울타리·주차장이 비켜 간 자리만)
+    for (const b of CITY48.blocks)
+      if (b.use === "res" && b.w > 480 && b.h > 360)
+        newB(b.x + b.w / 2 - 30, b.y + b.h / 2 - 22, 60, 45, { type: "house", roofCol: "#7a6a5a", sign: "" });
+    // 건물·주차장·광장·놀이영역·도로 위의 수목 제거
+    const noTree = built.slice();
+    for (const p of CITY48.parkingLots) noTree.push(p);
+    for (const s of CITY48.squares) if ("pocket" !== s.type) noTree.push(s);
+    noTree.push(CITY48.playArea);
+    for (const r of tt) noTree.push(r);
+    for (let i = EXP.trees.length - 1; i >= 0; i--) {
+      const tr = EXP.trees[i];
+      let cut = !1;
+      for (const r of noTree)
+        if (tr.x > r.x - 4 && tr.x < r.x + r.w + 4 && tr.y > r.y - 4 && tr.y < r.y + r.h + 4) { cut = !0; break; }
+      if (cut) EXP.trees.splice(i, 1);
+    }
+    // 주차된 차량 — 주차면 안에 (P표지/배색면과 겹치지 않게 안쪽부터)
+    const parkCars = (p) => {
+      const wide = p.w >= p.h;
+      const aisle = Math.max(22, (wide ? p.h : p.w) * .28), stall = ((wide ? p.h : p.w) - aisle) / 2;
+      if (stall < 44) return;
+      const n = Math.floor(((wide ? p.w : p.h) - 40) / 68);
+      for (let i = 0; i < n; i++) {
+        if (i % 2) continue;
+        const along = (wide ? p.x : p.y) + 38 + i * 68;
+        if (wide) {
+          Ee("car", along, p.y + stall * .55, Math.PI / 2, { parked: !0 });
+          if (i % 4 === 0) Ee("car", along, p.y + p.h - stall * .55, Math.PI / 2, { parked: !0 });
+        } else {
+          Ee("car", p.x + stall * .55, along, 0, { parked: !0 });
+          if (i % 4 === 0) Ee("car", p.x + p.w - stall * .55, along, 0, { parked: !0 });
+        }
+      }
+    };
+    for (const p of CITY48.parkingLots) parkCars(p);
+    // 자동차 판매점 전시 차량(대로변 앞마당, 출입문 동쪽을 비움)
+    for (let i = 0; i < 3; i++) Ee("car", 6070 + i * 80, 2335, 0, { parked: !0 });
+    // 가로등 — 중앙 대로/가로 대로 보도
+    const lampY = [280, 760, 1450, 2200, 2900, 3500];
+    for (const y of lampY) {
+      if (y > NORTH - 80) continue;
+      Vt(3800 - 89, y); Vt(3800 + 89, y);
+    }
+    for (const x of [700, 1500, 2300, 3000, 4600, 5600, 6600, 7300]) {
+      Vt(x, 1250 - 89); Vt(x, 2550 + 89);
+    }
+    // 공원/광장 벤치
+    _t(4470, 1780, Math.PI / 2); _t(4470, 2020, -Math.PI / 2);
+    _t(4230, 1900, 0); _t(4710, 1900, Math.PI);
+    _t(200, 3070, 0); _t(600, 3070, 0);
+    _t(2800, 1470, -Math.PI / 2); _t(3955, 1955, 0);
+    // 거리 소품 — 쓰레기통/소화전(보도 위, 출입구와 겹치지 않게)
+    $t(3711, 1600); $t(3889, 2200); $t(2600, 1330); $t(3000, 1170);
+    Nt(3711, 1150); Nt(3889, 2650);
+    // 마켓 노점·화단·테이블·자판기
+    ct(2655, 1400, 60, 28, "stall", { solid: !0, mat: "wood", hp: 90 });
+    ct(2820, 1540, 60, 28, "stall", { solid: !0, mat: "wood", hp: 90 });
+    ct(2650, 1550, 30, 14, "planter46", { solid: !0, mat: "wood", hp: 50 });
+    ct(2860, 1415, 30, 14, "planter46", { solid: !0, mat: "wood", hp: 50 });
+    ct(2690, 1528, 34, 26, "table", { solid: !0, mat: "wood", hp: 60 });
+    ct(2670, 1534, 16, 16, "chair", { solid: !0, mat: "wood", hp: 30, sittable: !0, face: Math.PI / 2 });
+    ct(2645, 1470, 20, 30, "vending", { solid: !0, mat: "metal", hp: 90 });
+    ct(2890, 1460, 20, 30, "vending", { solid: !0, mat: "metal", hp: 90 });
+    // 중앙 공원 가장자리 수풀 + 공원 가로등
+    for (let i = 0; i < 6; i++) {
+      const hx = 3960 + i * 180;
+      if (Math.abs(hx - 4470) < 50) continue;
+      ct(hx, 1358, 18, 14, "hedge46", { solid: !0, mat: "wood", hp: 40 });
+      ct(hx, 2435, 18, 14, "hedge46", { solid: !0, mat: "wood", hp: 40 });
+    }
+    for (const [px, py] of [[3930, 1385], [5000, 1385], [3930, 2415], [5000, 2415]]) Vt(px, py);
+    // 자전거 거치 — 공원 게이트/운동장
+    Ee("bike", 3940, 1975, 0, { parked: !0 });
+    Ee("bike", 830, 3070, 0, { parked: !0 });
+  })();
 
   // ===== [v15] 공간 인지 시스템 ==============================================
   // 실내/실외 판정 + 벽·문을 통과하지 않는 "진짜 시야" 판정.
@@ -7754,8 +8452,9 @@ body.touch #slots{bottom:198px}
     },
     Ua = {
       kind: "player",
-      x: 900,
-      y: 995,
+      // [v48] 새 북부 도시 시작점 — 상업 코어 내부도로(y=1900) 북측 보도, 마켓 광장 앞.
+      x: 2700,
+      y: 1854,
       vx: 0,
       vy: 0,
       ang: -Math.PI / 2,
@@ -8254,20 +8953,20 @@ body.touch #slots{bottom:198px}
     }
   }
   // ----- 버스 -----
+  // [v48] 중앙 대로·가로 대로 + 좌우 2차로(2500/5100)를 도는 사각 노선.
+  //   대로 차로 오프셋 ±32, 2차로 오프셋 ±19.
   var BUS_LEGS30 = [
-    { ax: 400, ay: 432, bx: 3368, by: 432 },
-    { ax: 3368, ay: 432, bx: 3368, by: 2568 },
-    { ax: 3368, ay: 2568, bx: 2432, by: 2568 },
-    { ax: 2432, ay: 2568, bx: 2432, by: 1468 },
-    { ax: 2432, ay: 1468, bx: 432, by: 1468 },
-    { ax: 432, ay: 1468, bx: 432, by: 432 }
+    { ax: 2519, ay: 1282, bx: 5081, by: 1282 },
+    { ax: 5081, ay: 1282, bx: 5081, by: 2518 },
+    { ax: 5081, ay: 2518, bx: 2519, by: 2518 },
+    { ax: 2519, ay: 2518, bx: 2519, by: 1282 }
   ];
   var BUS_STOPS30 = [
-    { leg: 0, at: 1150, stop: 0 },
-    { leg: 0, at: 2350, stop: 1 },
-    { leg: 2, at: 2950, stop: 4 },
-    { leg: 3, at: 1589, stop: 3 },
-    { leg: 4, at: 700, stop: 2 }
+    { leg: 0, at: 3000, stop: 0 },
+    { leg: 0, at: 4500, stop: 1 },
+    { leg: 1, at: 1900, stop: 2 },
+    { leg: 2, at: 4000, stop: 3 },
+    { leg: 3, at: 1900, stop: 4 }
   ];
   var busSpT30 = 6;
   function busDoorWorld30(o) {
@@ -8359,8 +9058,8 @@ body.touch #slots{bottom:198px}
           break
         }
     }
-    // 화면 밖 랩 안전
-    o.x = l(o.x, 40, 3760), o.y = l(o.y, 40, 2960)
+    // 화면 밖 랩 안전 — 새 북부 도시 경계
+    o.x = l(o.x, 40, 7560), o.y = l(o.y, 40, 3740)
   }
   function busWaiterTick30(dt) {
     // [v30] 기다리는 사람들은 정류장 대기 지점으로 서서히 모여 든다.
@@ -8390,7 +9089,7 @@ body.touch #slots{bottom:198px}
       // 화면 밖에서 등장해 정류장으로 향한다
       let sx = 0, sy = 0, ok = !1;
       for (let tr = 0; tr < 8 && !ok; tr++) {
-        sx = l(st.x + e(-210, 210), 60, 3740), sy = l(st.y + e(-210, 210), 60, 2940), ok = !buildingAt(sx, sy) && s(sx, sy, Ua.x, Ua.y) > 560 * 560
+        sx = l(st.x + e(-210, 210), 60, 7540), sy = l(st.y + e(-210, 210), 60, 3740), ok = !buildingAt(sx, sy) && s(sx, sy, Ua.x, Ua.y) > 560 * 560
       }
       if (!ok) break;
       const f = Gl(sx, sy, "normal");
@@ -8833,8 +9532,9 @@ body.touch #slots{bottom:198px}
       }
     // 버스 정류장 쉼터(벤치+지붕) 설치
     for (const st of Me) ct(st.x - 24, st.y - 9, 48, 18, "busshelter", { solid: !0, mat: "metal", hp: 130, face: st.f });
-    // 시내버스 운행 시작
-    const bus = Ee("bus", 432, 640, 0, {});
+    // 시내버스 운행 시작 — 새 노선 0레그(동쪽) 위
+    const bus = Ee("bus", 2600, 1282, 0, {});
+
     bus.busLeg = 0, bus.parked = !1, bus.v = 130, bus.stopT = 0, bus.doorT = 0, bus.pax = [];
     // 무기상점 주인장 — 갈색머리 + 선글라스 + 방탄복, 계산대 뒤에서 하루 종일.
     // 총 구경은 괜찮지만 겨누는 순간 가차없이 난사한다(ownerTick30에서 겨눔 감시).
@@ -8898,7 +9598,7 @@ body.touch #slots{bottom:198px}
     for (let i = 0; i < 8; i++) {
       let x = 0, y = 0, ok = !1;
       for (let k = 0; k < 20 && !ok; k++) {
-        x = e(80, 3760), y = e(80, 2960);
+        x = e(140, 7460), y = e(140, 3650);
         const g9 = ye(x, y);
         ok = !buildingAt(x, y) && !oe[g9[1] * te + g9[0]]
       }
@@ -8909,8 +9609,8 @@ body.touch #slots{bottom:198px}
         sitT: e(6, 16), walkT: e(2, 5), fleeT: 0, petT: 0, wtx: x, wty: y
       })
     }
-    // 비둘기 — 무리 하나가 광장·공원 근처에 둥지
-    const fx = e(1500, 2300), fy = e(1750, 2450);
+    // 비둘기 — 무리 하나가 남서 강변 공원에 둥지
+    const fx = e(300, 900), fy = e(3350, 3650);
     for (let i = 0; i < 16; i++) {
       let x = fx + e(-170, 170), y = fy + e(-150, 150);
       const g9 = ye(x, y), c9 = de(g9[0], g9[1], 6);
@@ -10231,8 +10931,8 @@ body.touch #slots{bottom:198px}
         // 주차차량·가구에 가려 전부 실패해 문 앞(사실상 구석)에 서 있던 직원 문제 제거
         for (const dist of [90, 150, 230]) {
           for (const d of [0, .55, -.55, 1.1, -1.1]) {
-            const fx = l(out.x + dist * Math.cos(i + d), 40, 3760),
-              fy = l(out.y + dist * Math.sin(i + d), 40, 2960);
+            const fx = l(out.x + dist * Math.cos(i + d), 40, 7560),
+              fy = l(out.y + dist * Math.sin(i + d), 40, 3740);
             // [v29] 탈출 지점도 플레이어 180px 이내 기피 — 문 밖이 곧 위협 앞이면 다른 후보
             if (!oe[ye(fx, fy)[1] * te + ye(fx, fy)[0]] && !buildingAt(fx, fy) && (Ua.dead || Math.hypot(Ua.x - fx, Ua.y - fy) > 180)) {
               // [v23] 몸 너비로 직선이 뚫리는 후보를 우선 선택 — 가구·카운터 사이
@@ -10258,8 +10958,8 @@ body.touch #slots{bottom:198px}
     }
     if (!r) {
       for (const e of [0, .7, -.7, 1.4, -1.4, Math.PI]) {
-        const a = l(t.x + 260 * Math.cos(i + e), 40, 3760),
-          o = l(t.y + 260 * Math.sin(i + e), 40, 2960),
+        const a = l(t.x + 260 * Math.cos(i + e), 40, 7560),
+          o = l(t.y + 260 * Math.sin(i + e), 40, 3740),
           n = ye(a, o);
         if (!oe[n[1] * te + n[0]] && !buildingAt(a, o)) {
           // [v23] 직선 동선이 뚫리는 후보 우선 — 벽 반대편 후보로 직진해 비끼는 것 방지
@@ -10279,8 +10979,8 @@ body.touch #slots{bottom:198px}
       r || (r = rF)
     }
     if (!r) for (const e of [0, .7, -.7, 1.4, -1.4, Math.PI]) {
-      const a = l(t.x + 260 * Math.cos(i + e), 40, 3760),
-        o = l(t.y + 260 * Math.sin(i + e), 40, 2960),
+      const a = l(t.x + 260 * Math.cos(i + e), 40, 7560),
+        o = l(t.y + 260 * Math.sin(i + e), 40, 3740),
         n = ye(a, o);
       if (!oe[n[1] * te + n[0]]) {
         r = {
@@ -11158,10 +11858,10 @@ body.touch #slots{bottom:198px}
       let o, n;
       if (Math.random() < .5) {
         const t = $[a(0, $.length - 1)];
-        o = e(100, 3700), n = t + (Math.random() < .5 ? -1 : 1) * (_ + e(4, 26))
+        o = e(140, 7460), n = t + (Math.random() < .5 ? -1 : 1) * (_ + e(4, 26))
       } else {
         const t = N[a(0, N.length - 1)];
-        n = e(100, 2900), o = t + (Math.random() < .5 ? -1 : 1) * (_ + e(4, 26))
+        n = e(140, 3655), o = t + (Math.random() < .5 ? -1 : 1) * (_ + e(4, 26))
       }
       const i = Math.hypot(o - Ua.x, n - Ua.y);
       if (i > t && i < l) return {
@@ -12574,14 +13274,17 @@ body.touch #slots{bottom:198px}
         i = 0,
         r = null;
       do {
+        // [v48] 무리(행아웃) 장소 — 새 도시의 무작위 블록 내부 / 상업 코어 / 공원·놀이터
         const t = Math.random();
-        if (t < .42) {
-          const t = Ht[a(0, Ht.length - 1)];
-          o = e(t.x + 60, t.x + t.w - 60), n = e(t.y + 50, t.y + t.h - 50)
-        } else if (t < .78) o = e(2540, 3300), n = e(1700, 2460);
-        else {
-          const t = a(0, 3);
-          0 === t ? (o = e(1575, 2185), n = Dt + e(30, 62)) : 1 === t ? (o = e(1575, 2185), n = 2435 - e(30, 62)) : 2 === t ? (o = Ot + e(30, 62), n = e(2005, 2355)) : (o = 2245 - e(30, 62), n = e(2005, 2355))
+        if (t < .5) {
+          const b = CITY48.blocks[a(0, CITY48.blocks.length - 1)];
+          o = e(b.x + 50, b.x + b.w - 50), n = e(b.y + 40, b.y + b.h - 40)
+        } else if (t < .82) {
+          o = e(2500, 5100), n = e(1250, 2550)
+        } else {
+          const parks = CITY48.blocks.filter(b => "park" === b.use || "play" === b.use);
+          const b = parks[a(0, parks.length - 1)];
+          o = e(b.x + 30, b.x + b.w - 30), n = e(b.y + 30, b.y + b.h - 30)
         }
         if (i++, Xo(o, n) && (r = {
             x: o,
@@ -12875,7 +13578,8 @@ body.touch #slots{bottom:198px}
           }
           break
         }
-    "h" === a.axis ? a.dir > 0 && t.x > 3730 ? t.x = 70 : a.dir < 0 && t.x < 70 && (t.x = 3730) : a.dir > 0 && t.y > 2930 ? t.y = 70 : a.dir < 0 && t.y < 70 && (t.y = 2930), u && Math.abs(t.v) < 5 && t.honkT <= 0 && Math.random() < .2 * e && (L.horn(), t.honkT = 3)
+    // [v48] 차량 AI 랩 경계 — 새 북부 도시(7600×3795) 전체를 돈다.
+    "h" === a.axis ? a.dir > 0 && t.x > 7460 ? t.x = 140 : a.dir < 0 && t.x < 140 && (t.x = 7460) : a.dir > 0 && t.y > CITY48.NORTH - 140 ? t.y = 140 : a.dir < 0 && t.y < 140 && (t.y = CITY48.NORTH - 140), u && Math.abs(t.v) < 5 && t.honkT <= 0 && Math.random() < .2 * e && (L.horn(), t.honkT = 3)
   }
 
   function rn(t, a) {
@@ -13870,7 +14574,7 @@ body.touch #slots{bottom:198px}
   }
 
   function En(e, a) {
-    B.fillStyle = "rgba(0,0,0,.2)", B.fillRect(e.x + 7, e.y + 9, e.w, e.h), B.fillStyle = e.roofCol, B.fillRect(e.x, e.y, e.w, e.h), B.fillStyle = "rgba(255,255,255,.1)", B.fillRect(e.x + 7, e.y + 7, e.w - 14, e.h - 14), B.strokeStyle = "rgba(30,28,30,.55)", B.lineWidth = 6, B.strokeRect(e.x + 3, e.y + 3, e.w - 6, e.h - 6), B.strokeStyle = "rgba(255,255,255,.22)", B.lineWidth = 1.4, B.strokeRect(e.x + 6.5, e.y + 6.5, e.w - 13, e.h - 13);
+    shadeRect96(e.x, e.y, e.w, e.h, .22, 1), B.fillStyle = e.roofCol, B.fillRect(e.x, e.y, e.w, e.h), roofPattern96() && (B.fillStyle = roofPattern96(), B.fillRect(e.x, e.y, e.w, e.h)), B.fillStyle = "rgba(255,255,255,.1)", B.fillRect(e.x + 7, e.y + 7, e.w - 14, e.h - 14), B.strokeStyle = "rgba(30,28,30,.55)", B.lineWidth = 6, B.strokeRect(e.x + 3, e.y + 3, e.w - 6, e.h - 6), B.strokeStyle = "rgba(255,255,255,.22)", B.lineWidth = 1.4, B.strokeRect(e.x + 6.5, e.y + 6.5, e.w - 13, e.h - 13);
     // [v42] 옥상 통풍구/에어컨/환풍기(라디오처럼 보이던 상자) 데코를 모두 제거했다.
     // 지붕은 이제 외곽 파라펫과 은은한 타일 결만 남는다.
     B.strokeStyle = "rgba(255,255,255,.055)", B.lineWidth = 1;
@@ -14334,6 +15038,11 @@ body.touch #slots{bottom:198px}
   function Dn() {}
 
   function qn(e) {
+    // [v48] 자전거가 아닌 모든 차량은 새 탑다운 차량 렌더로 통일한다(아래 기존 코드는 미도달).
+    if ("bike" !== e.kind) {
+      B.save(), B.translate(e.x, e.y), B.rotate(e.ang), carGfx96(e), B.restore();
+      return
+    }
     if (B.save(), B.translate(e.x, e.y), B.rotate(e.ang), "bike" === e.kind) return B.strokeStyle = "#2a2e36", B.lineWidth = 3, B.beginPath(), B.moveTo(-e.L / 2, 0), B.lineTo(e.L / 2, 0), B.stroke(), B.fillStyle = "#1a1d22", f(B, -e.L / 2 - 1.5, -1.6, 9, 3.2, 1.6), B.fill(), f(B, e.L / 2 - 7.5, -1.6, 9, 3.2, 1.6), B.fill(), e.flashT > 0 && (B.fillStyle = "rgba(255,120,60,.4)", f(B, -e.L / 2 - 2, -e.Wd / 2 - 2, e.L + 4, e.Wd + 4, 5), B.fill()), B.restore(), void("player" === e.driver && function(e) {
       const a = "bike" === e.kind;
       B.save(), B.translate(e.x, e.y), B.rotate(e.ang);
@@ -14472,15 +15181,26 @@ body.touch #slots{bottom:198px}
         a = 200 / j,
         l = 158 / G;
       e.fillStyle = "#cfcdbf", e.fillRect(0, 0, 200, 158);
-      for (let t = 0; t < J.length; t++)
-        for (let o = 0; o < Q.length; o++) {
-          const n = yt[t + "," + o];
-          e.fillStyle = "park" === n ? "#9ab86e" : "school" === n ? "#b0c48a" : "plaza" === n ? "#dcd8cc" : "#dedcd4", e.fillRect(J[t][0] * a, Q[o][0] * l, (J[t][1] - J[t][0]) * a, (Q[o][1] - Q[o][0]) * l)
-        }
+      // [v48] 미니맵 바닥도 새 블록 목록을 그대로 쓴다.
+      for (const blk48 of CITY48.blocks) {
+        e.fillStyle = CITY48.groundCol(blk48.use);
+        e.fillRect(blk48.x * a, blk48.y * l, Math.max(.7, blk48.w * a), Math.max(.7, blk48.h * l));
+      }
       e.fillStyle = "#8f8d86";
       for (const t of tt) e.fillRect(t.x * a, t.y * l, Math.max(1, t.w * a), Math.max(1, t.h * l));
+      // [v48] 미니맵에도 주차장·공원 산책로·광장을 표시
+      e.fillStyle = "#b8b4a8";
+      for (const p of CITY48.parkingLots) e.fillRect(p.x * a, p.y * l, Math.max(1, p.w * a), Math.max(1, p.h * l));
+      e.fillStyle = "#e2ddcf";
+      for (const p of CITY48.parkPaths) e.fillRect(p.x * a, p.y * l, Math.max(1, p.w * a), Math.max(1, p.h * l));
+      for (const c of CITY48.plazaCircles) {
+        e.beginPath(), e.arc(c.x * a, c.y * l, Math.max(.8, c.r * a), 0, 6.2832), e.fill();
+      }
       // [v41d] 강 남쪽은 초지 — 미니맵에서도 도로/건물을 덮는다.
       e.fillStyle = "#b3c095", e.fillRect(0, 4205 * l, 200, Math.max(1, 158 - 4205 * l));
+      // [v48] 남안 순환도로
+      e.fillStyle = "#8f8d86";
+      for (const r of CITY48.southRoads) e.fillRect(r.x * a, r.y * l, Math.max(1, r.w * a), Math.max(1, r.h * l));
       // [v41] 미니맵 — 굴곡 강·수변·다리·새 교통지점
       {
         const poly = (pts, col) => {
@@ -14508,7 +15228,7 @@ body.touch #slots{bottom:198px}
   let _n = 1;
 
   function Un(f) {
-    isFinite(Ua.x) && isFinite(Ua.y) || (Ua.x = 900, Ua.y = 995, Ua.vx = Ua.vy = 0, Za.x = Ua.x, Za.y = Ua.y), // [v21] 경로 탐색 예산 상향 — 도주 중인 직원·환자가 예산 고갈로 직진 폴백(벽에 막힘)에 빠지는 것을 줄인다
+    isFinite(Ua.x) && isFinite(Ua.y) || (Ua.x = 2700, Ua.y = 1854, Ua.vx = Ua.vy = 0, Za.x = Ua.x, Za.y = Ua.y), // [v21] 경로 탐색 예산 상향 — 도주 중인 직원·환자가 예산 고갈로 직진 폴백(벽에 막힘)에 빠지는 것을 줄인다
           // [v27b] 예산 상향 72/48→110/84 — 다수 경찰 출동 시 예산 고갈로 직진 폴백(벽 비끼기)이
           // 발생하지 않도록. 1프레임당 A* 비용은 이진 힙으로 낮아 실패 유예와 병행해도 안전
           ce = 110, he = 84, V28t += f, V28t > 10 && (V28t = 0, (V28n.stand || V28n.rescue) && window.__sandboxDebug && console.log("[v28] 대기=" + V28n.stand + " 구출=" + V28n.rescue + " 병합=" + V28n.merged)), navT -= f, navT <= 0 && (navT = 2.5, buildNav(), buildNavComp()),
@@ -16062,7 +16782,7 @@ body.touch #slots{bottom:198px}
                     const pd30 = doorPts(pb30);
                     pd30 && (px30 = pd30.o.x, py30 = pd30.o.y)
                   }
-                  c.tx = l(px30, 60, 3740), c.ty = l(py30, 60, 2940)
+                  c.tx = l(px30, 60, 7540), c.ty = l(py30, 60, 3740)
                 }
                 c.searchN = Math.min(6, (c.searchN || 0) + 1);
               }
@@ -16270,6 +16990,8 @@ body.touch #slots{bottom:198px}
           }
       }(f),
       function(a) {
+        // [v48] 운동장 경기가 꺼져 있으면(1·2단계) 공 물리·필드 클램프도 쉰다.
+        if (soccer.nextT > 1e8) return;
         Kt = Math.max(0, Kt - a), Ft.vx *= Math.exp(-1.5 * a), Ft.vy *= Math.exp(-1.5 * a), Ft.rot += (Ft.vx - Ft.vy) * a / 7 * .5, Ft.x += Ft.vx * a, Ft.y += Ft.vy * a, Ft.x < 1527 && (Ft.x = 1527, Ft.vx = .55 * Math.abs(Ft.vx)), Ft.x > 2233 && (Ft.x = 2233, Ft.vx = .55 * -Math.abs(Ft.vx)), Ft.y < 1937 && (Ft.y = 1937, Ft.vy = .55 * Math.abs(Ft.vy)), Ft.y > 2423 && (Ft.y = 2423, Ft.vy = .55 * -Math.abs(Ft.vy));
         const l = (t, e) => {
           if (t.dead || t.veh) return;
@@ -16453,7 +17175,8 @@ body.touch #slots{bottom:198px}
         }
         for (let t = R.length - 1; t >= 0; t--) {
           const e = R[t];
-          !$o.has(e.behavior) && !e.persist46 && s(e.x, e.y, Ua.x, Ua.y) > 4e6 && R.splice(t, 1)
+          // [v48] 맵이 2배로 넓어져 원거리 정리 반경도 넓힌다(중심에서 북부 도시 전체가 유지됨).
+    !$o.has(e.behavior) && !e.persist46 && s(e.x, e.y, Ua.x, Ua.y) > 2.6e7 && R.splice(t, 1)
         }
         for (; W.length > 40;) W.shift()
       }(f),
@@ -16768,9 +17491,12 @@ body.touch #slots{bottom:198px}
       B = Ua.veh ? Ua.veh.y : Ua.y,
       O = E + (Xa.x - H / 2) / _n * .25,
       q = B + (Xa.y - z / 2) / _n * .25;
-    Za.x += (O - Za.x) * i(8, f), Za.y += (q - Za.y) * i(8, f);
+    // [v48] 맵 전체 검수용 카메라 고정 훅 — tools/mapshot.js가 window.__mapView48을
+    //   세우면 카메라/줌을 그 값으로 고정한다(없으면 기존 추적 그대로).
+    window.__mapView48 ? (Za.x = window.__mapView48.x, Za.y = window.__mapView48.y, _n = window.__mapView48.z) :
+      (Za.x += (O - Za.x) * i(8, f), Za.y += (q - Za.y) * i(8, f));
     const F = (Ua.veh ? .82 * D : D) * Il * (Ua.aiming ? 1.14 : 1);
-    _n += (F - _n) * i(4, f), Ja = Math.max(0, Ja - 1.5 * f),
+    window.__mapView48 || (_n += (F - _n) * i(4, f)), Ja = Math.max(0, Ja - 1.5 * f),
       function() {
         const t = Tn(),
           e = Math.floor(t),
@@ -17013,8 +17739,10 @@ body.touch #slots{bottom:198px}
       // 걸을수록 접지점이 살짝 앞뒤로 흔들린다(발 교대)
       sway = Math.sin(ph * 2) * .7 * run,
       bob = Math.abs(Math.cos(ph)) * .35 * run,
-      cx = e.x + 2.1,
-      cy = e.y + 3.7 + bob;
+      // [v48] 태양 방향 그림자 — 건물/나무와 같은 광원을 공유한다.
+      _sv96 = shadowVec96(.28),
+      cx = e.x + _sv96.x,
+      cy = e.y + _sv96.y + bob;
     B.save();
     B.translate(cx + sway, cy);
     B.rotate(ang);
@@ -17336,8 +18064,9 @@ function drawNWFountainPlaza44(p) {
 function drawPlazaTree44(tx, ty, r) {
   B.save();
   B.translate(tx, ty);
+  const _sv96 = shadowVec96(.42);
   B.fillStyle = "rgba(0,0,0,.14)";
-  B.beginPath(), B.ellipse(3, 5, r * .9, r * .42, 0, 0, t), B.fill();
+  B.beginPath(), B.ellipse(_sv96.x, _sv96.y, r * .9, r * .42, 0, 0, t), B.fill();
   B.fillStyle = "#5a4a32";
   B.fillRect(-2.5, -4, 5, 10);
   const grad = B.createRadialGradient(-r * .25, -6 - r * .3, r * .1, 0, -6, r);
@@ -17354,6 +18083,387 @@ function drawPlazaTree44(tx, ty, r) {
   B.beginPath(), B.arc(-r * .28, -6 - r * .32, r * .46, 0, t), B.fill();
   B.restore();
 }
+
+  // ===== [v48] 전면 그래픽 개혁 ==============================================
+  //  1) 태양 위치/고도로 그림자 방향·길이를 계산(sunInfo96)해 건물·나무·NPC·차량·
+  //     신호등 그림자가 같은 방향으로 비치게 한다.
+  //  2) 노을/새벽에는 밤 오버레이 색을 따뜻하게 바꾸고(nightTint96), 화면에
+  //     낮은 각도의 빛 번짐(atmosphere96)을 더한다.
+  //  3) 도로/보도는 캐시 패턴으로 아스팔트·보도 타일 질감을 깔고, 균열·패치·맨홀·
+  //     타이어 자국·횡단보도 앞 점자블록을 결정적으로 배치한다.
+  //  4) 신호등은 2D 탑다운용 소형 3구 헤드 + 보행 2구등으로 다시 그린다.
+  //  5) 승용차/택시/경찰차/구급차/버스는 깔끔한 탑다운 실루엣(carGfx96)으로 통일한다.
+  //  - 패턴/태양값은 캐시하고, 화면 밖 객체는 기존 컬링을 그대로 사용해 비용을 줄인다.
+
+  // ---- 태양/그림자 ----------------------------------------------------------
+  let _sunT96 = -1, _sunS96 = null;
+  function sunInfo96() {
+    if (_sunT96 === tl && _sunS96) return _sunS96;
+    const h = Tn();
+    let elev = 0, az = 0, night = 0;
+    if (h >= 6 && h <= 19) {
+      const d = (h - 6) / 13;
+      elev = Math.sin(d * Math.PI);
+      az = d * Math.PI;
+    } else {
+      night = 1, az = Math.PI * .25;
+    }
+    const low = Math.max(0, 1 - elev);
+    const len = night ? 3.2 : 5 + 30 * Math.pow(low, 1.25);
+    const dx = night ? 4 : -Math.cos(az) * len;
+    const dy = night ? 6 : -Math.sin(az) * len;
+    _sunT96 = tl;
+    return (_sunS96 = { h: h, elev: elev, night: night, dx: dx, dy: dy, len: len })
+  }
+  function shadowVec96(k) {
+    const s = sunInfo96();
+    return { x: s.dx * (k || 1), y: s.dy * (k || 1) };
+  }
+  function shadeRect96(x, y, w, h, a, k) {
+    const s = sunInfo96();
+    B.fillStyle = "rgba(22,28,44," + (a * (s.night ? .5 : 1)).toFixed(3) + ")";
+    B.fillRect(x + s.dx * (k || 1), y + s.dy * (k || 1), w, h);
+  }
+  function shadeEllipse96(x, y, rx, ry, a, k) {
+    const s = sunInfo96();
+    B.fillStyle = "rgba(22,28,44," + (a * (s.night ? .5 : 1)).toFixed(3) + ")";
+    B.beginPath(), B.ellipse(x + s.dx * (k || 1), y + s.dy * (k || 1), rx, ry, 0, 0, t), B.fill();
+  }
+  function nightTint96(a) {
+    const h = Tn();
+    let r = 10, g = 14, b = 38;
+    const sunset = Math.max(0, Math.min(1, (20 - h) / 3.2));
+    const dawn = Math.max(0, Math.min(1, (h - 4.2) / 3.4));
+    const warm = Math.max(sunset, dawn);
+    r += 62 * warm; g += 40 * warm; b += 8 * warm;
+    return "rgba(" + (r | 0) + "," + (g | 0) + "," + (b | 0) + "," + a + ")";
+  }
+  function atmosphere96() {
+    const h = Tn();
+    let warm = 0, dawn = 0, noon = 0;
+    if (h >= 16.4 && h <= 20.1) warm = Math.max(0, Math.sin((h - 16.4) / 3.7 * Math.PI)) * .55;
+    if (h >= 4.2 && h <= 7.7) dawn = Math.max(0, Math.sin((h - 4.2) / 3.5 * Math.PI)) * .42;
+    if (h > 7 && h < 17) noon = Math.sin((h - 7) / 10 * Math.PI) * .05;
+    if (warm + dawn + noon < .004) return;
+    const SW = E.width || H, SH = E.height || z;
+    B.save(), B.setTransform(1, 0, 0, 1, 0, 0);
+    if (warm > .004) {
+      const g = B.createLinearGradient(0, 0, SW, 0);
+      g.addColorStop(0, "rgba(255,132,56," + (warm * .34).toFixed(3) + ")");
+      g.addColorStop(.55, "rgba(255,150,76," + (warm * .12).toFixed(3) + ")");
+      g.addColorStop(1, "rgba(255,170,110,0)");
+      B.fillStyle = g, B.fillRect(0, 0, SW, SH);
+    }
+    if (dawn > .004) {
+      const g = B.createLinearGradient(SW, 0, 0, 0);
+      g.addColorStop(0, "rgba(255,158,128," + (dawn * .3).toFixed(3) + ")");
+      g.addColorStop(.55, "rgba(255,186,150," + (dawn * .11).toFixed(3) + ")");
+      g.addColorStop(1, "rgba(255,200,170,0)");
+      B.fillStyle = g, B.fillRect(0, 0, SW, SH);
+    }
+    if (noon > .004) {
+      B.fillStyle = "rgba(255,246,218," + noon.toFixed(3) + ")";
+      B.fillRect(0, 0, SW, SH);
+    }
+    B.restore();
+  }
+
+  // ---- 캐시 패턴(아스팔트/보도/옥상) ---------------------------------------
+  let _asphalt96, _walk96, _roof96;
+  function makePattern96(size, paint) {
+    try {
+      const cv = document.createElement("canvas");
+      cv.width = cv.height = size;
+      const c = cv.getContext("2d");
+      paint(c, size);
+      return B.createPattern(cv, "repeat");
+    } catch (e) { return null }
+  }
+  function roadPattern96() {
+    if (void 0 !== _asphalt96) return _asphalt96;
+    _asphalt96 = makePattern96(96, (c, s) => {
+      // [v48] 불투명 타일 — 도로가 겹치는 교차로에서 패턴이 두 번 그려져
+      //   사거리만 새까맣게 보이던 문제를 없앤다(같은 바탕색 위에 노이즈만 얹음).
+      c.fillStyle = "#6e6e72", c.fillRect(0, 0, s, s);
+      let st = 0x51ed27 >>> 0;
+      const rnd = () => (st = (Math.imul(st, 1664525) + 1013904223) >>> 0) / 4294967296;
+      for (let i = 0; i < 260; i++) {
+        const l = rnd() < .5 ? 255 : 0;
+        c.fillStyle = "rgba(" + l + "," + l + "," + l + "," + (.025 + rnd() * .045).toFixed(3) + ")";
+        c.fillRect((rnd() * s) | 0, (rnd() * s) | 0, rnd() < .8 ? 1 : 2, 1)
+      }
+      c.strokeStyle = "rgba(0,0,0,.04)", c.lineWidth = 1;
+      for (let i = 0; i < 3; i++) {
+        c.beginPath();
+        let x = rnd() * s, y = rnd() * s;
+        c.moveTo(x, y);
+        for (let k = 0; k < 3; k++) c.lineTo(x += (rnd() - .5) * 18, y += (rnd() - .5) * 18);
+        c.stroke()
+      }
+    });
+    return _asphalt96;
+  }
+  function walkPattern96() {
+    if (void 0 !== _walk96) return _walk96;
+    _walk96 = makePattern96(64, (c, s) => {
+      c.fillStyle = "#c8c4ba", c.fillRect(0, 0, s, s); // [v48] 교차 보도 겹침 색 통일
+      let st = 0x2f6e2b1 >>> 0;
+      const rnd = () => (st = (Math.imul(st, 1664525) + 1013904223) >>> 0) / 4294967296;
+      c.fillStyle = "rgba(255,255,255,.045)";
+      for (let y = 0; y < s; y += 16) c.fillRect(0, y, s, 1);
+      c.fillStyle = "rgba(0,0,0,.035)";
+      for (let x = 0; x < s; x += 16) c.fillRect(x, 0, 1, s);
+      for (let i = 0; i < 90; i++) {
+        const l = rnd() < .5 ? 255 : 30;
+        c.fillStyle = "rgba(" + l + "," + l + "," + l + "," + (.02 + rnd() * .04).toFixed(3) + ")";
+        c.fillRect((rnd() * s) | 0, (rnd() * s) | 0, 1, 1)
+      }
+    });
+    return _walk96;
+  }
+  function roofPattern96() {
+    if (void 0 !== _roof96) return _roof96;
+    _roof96 = makePattern96(64, (c, s) => {
+      let st = 0x7a11ce >>> 0;
+      const rnd = () => (st = (Math.imul(st, 1664525) + 1013904223) >>> 0) / 4294967296;
+      for (let i = 0; i < 120; i++) {
+        const l = rnd() < .55 ? 255 : 0;
+        c.fillStyle = "rgba(" + l + "," + l + "," + l + "," + (.018 + rnd() * .035).toFixed(3) + ")";
+        c.fillRect((rnd() * s) | 0, (rnd() * s) | 0, 1 + (rnd() < .2 ? 1 : 0), 1)
+      }
+      c.strokeStyle = "rgba(0,0,0,.035)", c.lineWidth = 1;
+      for (let i = 0; i < 2; i++) {
+        const x = rnd() * s, y = rnd() * s;
+        c.beginPath(), c.moveTo(x, y), c.lineTo(x + 8 + rnd() * 16, y + 2 + rnd() * 10), c.stroke()
+      }
+    });
+    return _roof96;
+  }
+
+  // ---- 도로/보도 디테일 -----------------------------------------------------
+  function drawStreetDetail96(e, a, l, o) {
+    const vis = (x, y, w, h) => !(x > l || y > o || x + w < e || y + h < a);
+    const ap = roadPattern96(), wp = walkPattern96();
+    if (ap) {
+      B.fillStyle = ap;
+      for (const r of tt) if (vis(r.x, r.y, r.w, r.h)) B.fillRect(r.x, r.y, r.w, r.h)
+    }
+    if (wp) {
+      B.fillStyle = wp;
+      for (const s of et) if (vis(s.x, s.y, s.w, s.h)) B.fillRect(s.x, s.y, s.w, s.h)
+    }
+    // 아스팔트 균열/패치/맨홀/타이어 자국 — 사각형마다 결정적(새로고침 동일)
+    for (let i = 0; i < tt.length; i++) {
+      const r = tt[i];
+      if (!vis(r.x, r.y, r.w, r.h)) continue;
+      let seed = (Math.imul(r.x | 0, 73856093) ^ Math.imul(r.y | 0, 19349663) ^ Math.imul(r.w | 0, 83492791) ^ ((i + 1) * 2654435761)) >>> 0;
+      const rnd = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+      // [v48] 타이어 자국/회색 패치 제거 — 도로 위 끊긴 회색 조각처럼 보이던 잔여물.
+      B.strokeStyle = "rgba(28,28,32,.15)", B.lineWidth = 1, B.beginPath();
+      let cx0 = r.x + r.w * (.2 + rnd() * .6), cy0 = r.y + r.h * (.2 + rnd() * .6);
+      B.moveTo(cx0, cy0);
+      for (let k = 0; k < 4; k++) B.lineTo(cx0 += (rnd() - .5) * 14, cy0 += (rnd() - .5) * 14);
+      B.stroke();
+      if (Math.min(r.w, r.h) >= 110 && rnd() < .55) {
+        const mx = r.x + r.w * (.25 + rnd() * .5), my = r.y + r.h * (.25 + rnd() * .5);
+        B.fillStyle = "rgba(38,38,42,.5)", B.beginPath(), B.arc(mx, my, 5.4, 0, t), B.fill();
+        B.strokeStyle = "rgba(150,150,144,.35)", B.lineWidth = 1, B.beginPath(), B.arc(mx, my, 3.9, 0, t), B.stroke();
+        B.fillStyle = "rgba(90,90,86,.45)", B.fillRect(mx - 2.2, my - .6, 4.4, 1.2)
+      }
+    }
+    // 횡단보도 앞 점자블록 + 코너 연석 하이라이트
+    for (let xi = 0; xi < N.length; xi++)
+      for (let yi = 0; yi < $.length; yi++) {
+        const i = N[xi], r = $[yi];
+        if (r > 4205 || !vis(i - 130, r - 130, 260, 260)) continue;
+        for (const sx of [-1, 1])
+          for (const sy of [-1, 1]) {
+            const px = i + sx * (_ + U - 13), py = r + sy * (_ + U - 13);
+            B.fillStyle = "#c7a63a", B.fillRect(px - 7, py - 7, 14, 14);
+            B.fillStyle = "rgba(120,90,20,.35)";
+            for (let dx = -5; dx <= 5; dx += 4)
+              for (let dy = -5; dy <= 5; dy += 4) B.beginPath(), B.arc(px + dx, py + dy, 1.1, 0, t), B.fill();
+            B.strokeStyle = "rgba(255,255,255,.18)", B.lineWidth = 1, B.strokeRect(px - 7.5, py - 7.5, 15, 15)
+          }
+      }
+    // 보도 안쪽 연석 하이라이트
+    B.strokeStyle = "rgba(255,255,255,.16)", B.lineWidth = 1.4, B.beginPath();
+    for (const s of et) {
+      if (!vis(s.x, s.y, s.w, s.h)) continue;
+      if ("b" === s.curb) B.moveTo(s.x + 2, s.y + s.h - 2), B.lineTo(s.x + s.w - 2, s.y + s.h - 2);
+      else if ("t" === s.curb) B.moveTo(s.x + 2, s.y + 2), B.lineTo(s.x + s.w - 2, s.y + 2);
+      else if ("r" === s.curb) B.moveTo(s.x + s.w - 2, s.y + 2), B.lineTo(s.x + s.w - 2, s.y + s.h - 2);
+      else B.moveTo(s.x + 2, s.y + 2), B.lineTo(s.x + 2, s.y + s.h - 2)
+    }
+    B.stroke()
+  }
+
+  // ---- 2D 탑다운 신호등 -----------------------------------------------------
+  function trafficHead96(e, a, cx, cy, state) {
+    const s = sunInfo96();
+    const dx = cx - e, dy = cy - a, dl = Math.hypot(dx, dy) || 1,
+      ux = dx / dl, uy = dy / dl;
+    // 기둥 그림자 + 베이스
+    B.fillStyle = "rgba(20,24,34,.2)", B.beginPath(), B.ellipse(e + s.dx * .22, a + s.dy * .22, 6, 4, 0, 0, t), B.fill();
+    B.fillStyle = "#2a2f37", B.beginPath(), B.arc(e, a, 4.6, 0, t), B.fill();
+    B.fillStyle = "#4a515b", B.beginPath(), B.arc(e - .8, a - .8, 2.1, 0, t), B.fill();
+    // 짧은 암 → 헤드
+    const hx = e + ux * 9, hy = a + uy * 9;
+    B.strokeStyle = "#353b43", B.lineWidth = 3, B.lineCap = "round";
+    B.beginPath(), B.moveTo(e, a), B.lineTo(hx, hy), B.stroke();
+    B.lineCap = "butt";
+    // 도로 방향에 수직으로 놓인 3구 헤드
+    B.save(), B.translate(hx, hy), B.rotate(Math.atan2(uy, ux) + Math.PI / 2);
+    B.fillStyle = "rgba(10,12,16,.55)", f(B, -9.5, -5, 20, 12, 3.4), B.fill();
+    B.fillStyle = "#1b1f26", f(B, -10, -6, 20, 12, 3.4), B.fill();
+    B.strokeStyle = "#3c434c", B.lineWidth = .9, f(B, -10, -6, 20, 12, 3.4), B.stroke();
+    const cols = { red: "#ff4a3a", yellow: "#ffc33a", green: "#45dd76" },
+      dim = { red: "#4a1f1b", yellow: "#4a3d18", green: "#173a25" },
+      seq = ["red", "yellow", "green"];
+    for (let i = 0; i < 3; i++) {
+      const lx = -6 + i * 6, nm = seq[i], on = nm === state;
+      B.fillStyle = "#080a0d", B.beginPath(), B.arc(lx, 0, 2.7, 0, t), B.fill();
+      B.fillStyle = on ? cols[nm] : dim[nm], B.beginPath(), B.arc(lx, 0, 2.1, 0, t), B.fill();
+      if (on) {
+        B.globalAlpha = .28, B.fillStyle = cols[nm], B.beginPath(), B.arc(lx, 0, 5.6, 0, t), B.fill(), B.globalAlpha = 1;
+        B.fillStyle = "rgba(255,255,255,.6)", B.beginPath(), B.arc(lx - .6, -.6, .8, 0, t), B.fill()
+      }
+    }
+    B.fillStyle = "rgba(255,255,255,.08)", B.fillRect(-9, -5.4, 18, 1.2);
+    B.restore()
+  }
+  function walkSignal96(e, a, green) {
+    const s = sunInfo96();
+    B.fillStyle = "rgba(20,24,34,.18)", B.beginPath(), B.ellipse(e + s.dx * .18, a + s.dy * .18, 4.6, 3.2, 0, 0, t), B.fill();
+    B.fillStyle = "#2a2f37", B.beginPath(), B.arc(e, a, 3.6, 0, t), B.fill();
+    B.fillStyle = "#505860", B.beginPath(), B.arc(e - .6, a - .6, 1.7, 0, t), B.fill();
+    B.fillStyle = "#171b20", f(B, e - 5.5, a - 8.5, 11, 10, 2.4), B.fill();
+    B.fillStyle = green ? "#2a3a2c" : "#ff4a3a", B.beginPath(), B.arc(e - 2, a - 5.4, 1.7, 0, t), B.fill();
+    B.fillStyle = green ? "#45dd76" : "#2a2e34", B.beginPath(), B.arc(e + 2, a - 5.4, 1.7, 0, t), B.fill();
+    if (green) {
+      B.globalAlpha = .24, B.fillStyle = "#45dd76", B.beginPath(), B.arc(e + 2, a - 5.4, 4.5, 0, t), B.fill(), B.globalAlpha = 1
+    }
+    B.strokeStyle = "rgba(255,255,255,.1)", B.lineWidth = .8, f(B, e - 5.5, a - 8.5, 11, 10, 2.4), B.stroke()
+  }
+
+  // ---- 탑다운 차량 ----------------------------------------------------------
+  function carGfx96(e) {
+    const a = e.L, l = e.Wd, hf = a / 2, hw = l / 2;
+    const s = sunInfo96();
+    const ca = Math.cos(-e.ang), sa = Math.sin(-e.ang);
+    const sx = (s.dx * ca - s.dy * sa) * .5, sy = (s.dx * sa + s.dy * ca) * .5;
+    // 그림자
+    B.fillStyle = "rgba(20,24,36," + (s.night ? .10 : .17) + ")";
+    f(B, -hf + 2 + sx, -hw + 2 + sy, a, l, 8), B.fill();
+    // 바퀴 — 차체 밖으로 살짝 보이는 4륜
+    B.fillStyle = "#17191e";
+    for (const [wx, wy] of [[.30 * a, -hw - 1.4], [.30 * a, hw + 1.4], [-.30 * a, -hw - 1.4], [-.30 * a, hw + 1.4]]) {
+      f(B, wx - 5.4, wy - 2.3, 10.8, 4.6, 2.1), B.fill()
+    }
+    if ("bus" === e.kind) {
+      // 버스 — 긴 차체 + 창문 열 + 출입문/노선판
+      B.fillStyle = e.color || "#e8e4da";
+      f(B, -hf, -hw, a, l, 7), B.fill();
+      B.save(), f(B, -hf, -hw, a, l, 7), B.clip();
+      B.fillStyle = "rgba(255,255,255,.16)", B.fillRect(-hf, -hw, a, l * .26);
+      B.fillStyle = "rgba(0,0,0,.13)", B.fillRect(-hf, hw - l * .2, a, l * .2);
+      B.fillStyle = "rgba(42,106,74,.9)", B.fillRect(-hf + 5, -hw + 4, a - 10, 4);
+      B.restore();
+      B.fillStyle = "rgba(150,190,214,.92)";
+      for (let i = 0; i < 8; i++) f(B, -hf + 12 + i * (a - 26) / 8, -hw + 9, (a - 30) / 8 - 3.5, l * .30, 2), B.fill();
+      for (let i = 0; i < 8; i++) f(B, -hf + 12 + i * (a - 26) / 8, hw - 9 - l * .30, (a - 30) / 8 - 3.5, l * .30, 2), B.fill();
+      B.fillStyle = "#1a1d22", f(B, hf - 19, -hw + 3, 12, l - 6, 2), B.fill();
+      B.fillStyle = "#f0d23c", f(B, hf - 17, -hw + 4.5, 9, 5, 1.4), B.fill();
+      B.fillStyle = "#1a1d22", B.font = "bold 4px sans-serif", B.textAlign = "center", B.fillText("102", hf - 12.5, -hw + 8.2), B.textAlign = "left";
+      B.strokeStyle = "rgba(0,0,0,.35)", B.lineWidth = 1.1, f(B, -hf, -hw, a, l, 7), B.stroke();
+      B.fillStyle = "#ffe9a8", B.fillRect(hf - 4, -hw + 3.5, 2.6, 4.5), B.fillRect(hf - 4, hw - 8, 2.6, 4.5);
+      B.fillStyle = "#d84a3a", B.fillRect(-hf + 1, -hw + 3.5, 2.2, 4.5), B.fillRect(-hf + 1, hw - 8, 2.2, 4.5);
+      if (e.wrecked || e.disabled) {
+        B.fillStyle = e.wrecked ? "rgba(22,20,24,.8)" : "rgba(40,40,46,.32)";
+        f(B, -hf, -hw, a, l, 7), B.fill()
+      }
+      return
+    }
+    // 본체
+    B.fillStyle = e.flashT > 0 ? "#ff8a5a" : (e.color || "#c94f4f");
+    f(B, -hf, -hw, a, l, 8), B.fill();
+    B.save(), f(B, -hf, -hw, a, l, 8), B.clip();
+    // 상단 하이라이트 / 하단 음영 / 후드·트렁크 결
+    B.fillStyle = "rgba(255,255,255,.17)", B.fillRect(-hf, -hw, a, l * .30);
+    B.fillStyle = "rgba(0,0,0,.15)", B.fillRect(-hf, hw - l * .24, a, l * .24);
+    B.fillStyle = "rgba(0,0,0,.07)", B.fillRect(-hf, -hw, a * .22, l);
+    B.fillStyle = "rgba(255,255,255,.06)", B.fillRect(hf - a * .20, -hw, a * .20, l);
+    B.strokeStyle = "rgba(0,0,0,.16)", B.lineWidth = 1;
+    B.beginPath(), B.moveTo(-hf + 7, -hw + 2), B.lineTo(-hf + 7, hw - 2), B.stroke();
+    B.beginPath(), B.moveTo(hf - 8, -hw + 2), B.lineTo(hf - 8, hw - 2), B.stroke();
+    // 루프(지붕) 패널
+    B.fillStyle = "rgba(255,255,255,.10)", f(B, -a * .19, -hw * .58, a * .40, l * .58, 4), B.fill();
+    // 유리 — 앞/뒤/측면
+    B.fillStyle = "#9fbccc";
+    B.beginPath(), B.moveTo(a * .13, -hw * .56), B.lineTo(a * .27, -hw * .40), B.lineTo(a * .27, hw * .40), B.lineTo(a * .13, hw * .56), B.closePath(), B.fill();
+    B.fillStyle = "#8faec2";
+    B.beginPath(), B.moveTo(-a * .31, -hw * .48), B.lineTo(-a * .19, -hw * .62), B.lineTo(-a * .19, hw * .62), B.lineTo(-a * .31, hw * .48), B.closePath(), B.fill();
+    B.fillStyle = "rgba(164,198,218,.9)";
+    f(B, -a * .16, -hw * .76, a * .30, l * .12, 2), B.fill();
+    f(B, -a * .16, hw * .64, a * .30, l * .12, 2), B.fill();
+    B.fillStyle = "rgba(255,255,255,.42)";
+    B.beginPath(), B.moveTo(a * .15, -hw * .48), B.lineTo(a * .24, -hw * .36), B.lineTo(a * .24, -hw * .22), B.lineTo(a * .15, -hw * .32), B.closePath(), B.fill();
+    B.restore();
+    // 도어 손잡이/거울
+    B.fillStyle = "rgba(40,46,54,.78)";
+    B.fillRect(a * .03, -hw - 2.2, 3.6, 2), B.fillRect(a * .03, hw + .2, 3.6, 2);
+    B.fillStyle = "rgba(30,34,40,.45)";
+    B.fillRect(-hf - .8, -hw + 2, 2.4, l - 4), B.fillRect(hf - 1.6, -hw + 2, 2.4, l - 4);
+    // 헤드/테일 램프
+    B.fillStyle = "#ffe9a8";
+    B.fillRect(hf - 3.4, -hw + 3.4, 2.6, 4.4), B.fillRect(hf - 3.4, hw - 7.8, 2.6, 4.4);
+    B.fillStyle = "#d84a3a";
+    B.fillRect(-hf + .8, -hw + 3.4, 2.2, 4.4), B.fillRect(-hf + .8, hw - 7.8, 2.2, 4.4);
+    // 차종별 리버리
+    if ("taxi" === e.kind) {
+      B.fillStyle = "#141414", f(B, -7, -4.4, 14, 8.8, 2.6), B.fill();
+      B.fillStyle = "#ffe9a8", f(B, -5.2, -2.8, 10.4, 5.6, 1.8), B.fill();
+      B.fillStyle = "#141414", B.font = "bold 4.5px sans-serif", B.textAlign = "center", B.fillText("TAXI", 0, 1.4), B.textAlign = "left";
+      B.fillStyle = "rgba(20,20,20,.75)";
+      for (let i = 0; i < 4; i++) B.fillRect(-hf + 3 + i * 4, hw - 2.4, 2, 1.6)
+    } else if ("police" === e.kind) {
+      B.fillStyle = "#2a4f86", B.fillRect(-hf, -hw, a * .26, l);
+      B.fillStyle = "#2a4f86", B.fillRect(-a * .06, -hw, 3.4, l);
+      B.fillStyle = "#22252b", f(B, -8, -hw * .44, 16, l * .44, 2.4), B.fill();
+      const on = Math.floor(6 * tl) % 2;
+      B.fillStyle = on ? "#ff3a3a" : "#3a6aff", B.fillRect(-6, -hw * .40, 6, l * .20), B.fill();
+      B.fillStyle = on ? "#3a6aff" : "#ff3a3a", B.fillRect(-6, -hw * .40 + l * .20, 6, l * .20), B.fill();
+      if (e.sirenOn) {
+        B.globalAlpha = .2 + .13 * Math.sin(12 * tl), B.fillStyle = on ? "#ff5040" : "#5078ff";
+        B.beginPath(), B.arc(0, 0, 26, 0, t), B.fill(), B.globalAlpha = 1
+      }
+    } else if ("ambulance" === e.kind) {
+      B.fillStyle = "#d8362a", B.fillRect(-hf + 2, hw - 7.4, a - 4, 4.6);
+      B.save(), B.translate(-a * .30, -1), B.fillStyle = "#d8362a", B.fillRect(-2.4, -6.6, 4.8, 13.2), B.fillRect(-6.6, -2.4, 13.2, 4.8), B.restore();
+      B.fillStyle = "#22252b", f(B, -10, -hw * .44, 20, l * .44, 2.4), B.fill();
+      const on = Math.floor(6 * tl) % 2;
+      B.fillStyle = on ? "#ff5a3a" : "#3a6aff", B.fillRect(-8, -hw * .40, 7, l * .20), B.fill();
+      B.fillStyle = on ? "#3a6aff" : "#ff5a3a", B.fillRect(-8, -hw * .40 + l * .20, 7, l * .20), B.fill();
+      if (e.sirenOn) {
+        B.globalAlpha = .2 + .13 * Math.sin(12 * tl), B.fillStyle = on ? "#ff6a4a" : "#6a8aff";
+        B.beginPath(), B.arc(0, 0, 30, 0, t), B.fill(), B.globalAlpha = 1
+      }
+    }
+    // 파손/장애/화재
+    if (e.wrecked) {
+      B.fillStyle = "rgba(22,20,24,.82)", f(B, -hf, -hw, a, l, 8), B.fill();
+      B.fillStyle = "rgba(120,110,100,.18)", f(B, a * .10, -hw + 3, a * .16, l - 6, 3), B.fill();
+      B.fillStyle = "#18161a", f(B, -a * .3, -hw + 4, a * .12, l - 8, 3), B.fill();
+      if (e.burnT > 0) {
+        B.globalAlpha = .55 + .35 * Math.random(), B.fillStyle = "#ff8a1e";
+        f(B, -a * .26, -hw + 3, a * .58, l - 6, 6), B.fill();
+        B.fillStyle = "#ffd23a", f(B, -a * .12, -hw * .3, a * .28, l * .6, 5), B.fill();
+        B.globalAlpha = 1
+      }
+    } else if (e.disabled) {
+      B.fillStyle = "rgba(40,40,46,.38)", f(B, -hf, -hw, a, l, 8), B.fill()
+    }
+  }
 
   // [v30] shop은 이제 무기상점·트렁크 UI로 사용 — 인라인 display 지정 제거(class로 제어)
   for (const t of ["death", "jail", "robWrap"]) {
@@ -17434,6 +18544,30 @@ function drawPlazaTree44(tx, ty, r) {
     Hl: Hl,
     Wo: () => Wo,
     Io: () => Io,
+    // [v48] 북부 재설계 검수 — 단계/블록 수/도로 배열
+    stage48: () => CITY48_STAGE,
+    setStage48: n => { CITY48_STAGE = n },
+    blocks48: () => CITY48.blocks.map(b => ({ x: b.x, y: b.y, w: b.w, h: b.h, use: b.use, r: b.r, c: b.c, i: b.i })),
+    // [v48] 3단계 배치 검증 — 건물↔건물/도로/보도/주차장/나무 겹침
+    overlap48: () => {
+      const out = [], ov = (a, b, p) => a.x < b.x + b.w - (p || .5) && a.x + a.w > b.x + (p || .5) && a.y < b.y + b.h - (p || .5) && a.y + a.h > b.y + (p || .5);
+      for (let i = 0; i < it.length; i++) for (let j = i + 1; j < it.length; j++)
+        if (ov(it[i], it[j])) out.push({ t: "bld", a: it[i].type || "?", b: it[j].type || "?" });
+      for (const b of it) {
+        for (const r of tt) if (ov(b, r, 1)) out.push({ t: "road", b: b.type || "?" });
+        for (const r of et) if (ov(b, r, 1)) out.push({ t: "sidewalk", b: b.type || "?" });
+        for (const p of CITY48.parkingLots) if (ov(b, p, 1)) out.push({ t: "parking", b: b.type || "?" });
+        for (const s of CITY48.squares) if (ov(b, s, 1)) out.push({ t: "square", b: b.type || "?" });
+        for (const tr of EXP.trees) if (tr.x > b.x - 2 && tr.x < b.x + b.w + 2 && tr.y > b.y - 2 && tr.y < b.y + b.h + 2) out.push({ t: "tree", b: b.type || "?" });
+      }
+      return { n: out.length, sample: out.slice(0, 12) };
+    },
+    city48: () => ({
+      stage: CITY48_STAGE, blocks: CITY48.blocks.length,
+      uses: CITY48.blocks.reduce((m, b) => (m[b.use] = (m[b.use] || 0) + 1, m), {}),
+      roads: tt.length, sides: et.length, alleys: CITY48.alleys.length,
+      N: N.slice(), $: $.slice(), J: J.slice(), Q: Q.slice()
+    }),
     // [v41] 확장 맵 구조 검증용 — 크기·대로·블록·수계·교량·교차로·랜드마크·골목
     // [v42] 헬스장·마트·농구장 검증용
     gymMart: () => ({
@@ -17559,14 +18693,14 @@ function drawPlazaTree44(tx, ty, r) {
       B.setTransform(q, 0, 0, q, F, K),
         function(e, a, l, o) {
           const n = (t, n, i, r) => !(t > l || n > o || t + i < e || n + r < a);
-          for (let t = 0; t < J.length; t++)
-            for (let e = 0; e < Q.length; e++) {
-              const [a, l] = J[t], [o, i] = Q[e];
-              if (!n(a, o, l - a, i - o)) continue;
-              const r = yt[t + "," + e];
-              B.fillStyle = "park" === r ? "#9ab86e" : "school" === r ? "#a0b874" : "plaza" === r ? "#d8d4c8" : "#dedcd4", B.fillRect(a, o, l - a, i - o);
+          // [v48] 북부 재설계 — 슈퍼블록마다 다른 블록 목록(CITY48.blocks)을 그대로 쓴다.
+          for (const blk48 of CITY48.blocks) {
+            const a = blk48.x, o = blk48.y, l = a + blk48.w, i = o + blk48.h;
+            if (!n(a, o, l - a, i - o)) continue;
+              // [v48] 새 블록 용도 색 — 1단계는 중립 지면, 2단계부터 용도별 색.
+              B.fillStyle = CITY48.groundCol(blk48.use), B.fillRect(a, o, l - a, i - o);
               // [v27b] 블록 질감 — 시드 생성된 데코를 그린다(얼룩·균열·포장 줄눈·잔디)
-              const gd = gDeco.blk[t + "," + e];
+              const gd = CITY48_STAGE < 3 ? null : gDeco.blk[blk48.i];
               if (gd) for (const dd of gd) {
                 if ("b" === dd.k) B.globalAlpha = dd.a, B.fillStyle = dd.c, B.beginPath(), B.ellipse(dd.x, dd.y, dd.rx, dd.ry, dd.rot, 0, 6.2832), B.fill();
                 else if ("t" === dd.k) {
@@ -17579,20 +18713,14 @@ function drawPlazaTree44(tx, ty, r) {
               }
               B.globalAlpha = 1
             }
-          for (const t of Ht)
-            if (n(t.x, t.y, t.w, t.h)) {
-              B.fillStyle = "#d6d2c6", B.fillRect(t.x, t.y, t.w, t.h), B.strokeStyle = "rgba(0,0,0,.07)", B.lineWidth = 1, B.beginPath();
-              for (let e = t.x + 45; e < t.x + t.w; e += 45) B.moveTo(e, t.y), B.lineTo(e, t.y + t.h);
-              for (let e = t.y + 45; e < t.y + t.h; e += 45) B.moveTo(t.x, e), B.lineTo(t.x + t.w, e);
-              B.stroke()
-            } B.fillStyle = "#6e6e72";
+          if (CITY48_STAGE >= 2) for (const t of Ht) if (n(t.x, t.y, t.w, t.h)) drawParkingLot48(t);
+          // [v48] 2단계부터 앵커(산책로·광장·운동장·마켓) 표시
+          drawCityAnchors48(e, a, l, o), B.fillStyle = "#6e6e72";
           for (let t = 0; t < tt.length; t++) {
             const pk = tt[t];
             if (!n(pk.x, pk.y, pk.w, pk.h)) continue;
             B.fillRect(pk.x, pk.y, pk.w, pk.h);
-            // [v27b] 주차장 기름 얼룩
-            const gs = gDeco.pk[t];
-            if (gs) for (const dd of gs) B.fillStyle = "rgba(28,28,32," + dd.a + ")", B.beginPath(), B.ellipse(dd.x, dd.y, dd.rx, dd.ry, 0, 0, 6.2832), B.fill()
+            // [v48] 도로 위 기름 얼룩 제거 — 끊긴 회색 조각처럼 보이던 잔여물.
           }
           B.strokeStyle = "rgba(242,242,236,.55)", B.lineWidth = 2.4, B.beginPath();
           for (const t of ot) n(Math.min(t.x1, t.x2) - 8, Math.min(t.y1, t.y2) - 8, Math.abs(t.x2 - t.x1) + 16, Math.abs(t.y2 - t.y1) + 16) && (B.moveTo(t.x1, t.y1), B.lineTo(t.x2, t.y2));
@@ -17605,10 +18733,15 @@ function drawPlazaTree44(tx, ty, r) {
             B.fillRect(sw.x, sw.y, sw.w, sw.h);
             // [v27b] 보도 질감 — 연석 안쪽 마모 밴드 + 톤 패치 + 균열. 도심 보도의 실제 마모 패턴
             const gs = gDeco.sw[t];
-            if (gs) for (const dd of gs) {
-              if ("w" === dd.k) B.fillStyle = "rgba(0,0,0,.08)", "b" === dd.c ? B.fillRect(sw.x, sw.y + sw.h - 5, sw.w, 5) : "t" === dd.c ? B.fillRect(sw.x, sw.y, sw.w, 5) : "r" === dd.c ? B.fillRect(sw.x + sw.w - 5, sw.y, 5, sw.h) : B.fillRect(sw.x, sw.y, 5, sw.h);
-              else if ("b" === dd.k) B.globalAlpha = dd.a, B.fillStyle = dd.c, B.beginPath(), B.ellipse(dd.x, dd.y, dd.rx, dd.ry, dd.rot, 0, 6.2832), B.fill(), B.globalAlpha = 1;
-              else if ("c" === dd.k) B.strokeStyle = "rgba(40,38,34,.2)", B.lineWidth = 1, B.beginPath(), B.moveTo(dd.x, dd.y), B.lineTo(dd.x + dd.l * dd.a * .4, dd.y + dd.l * .6), B.lineTo(dd.x + dd.l * dd.a * .9, dd.y + dd.l * 1.1), B.stroke()
+            // [v48] 보도 질감은 보도 사각형 안으로 클립 — 큰 얼룩이 블록 잔디로 번지던 것 방지.
+            if (gs) {
+              B.save(), B.beginPath(), B.rect(sw.x, sw.y, sw.w, sw.h), B.clip();
+              for (const dd of gs) {
+                if ("w" === dd.k) B.fillStyle = "rgba(0,0,0,.08)", "b" === dd.c ? B.fillRect(sw.x, sw.y + sw.h - 5, sw.w, 5) : "t" === dd.c ? B.fillRect(sw.x, sw.y, sw.w, 5) : "r" === dd.c ? B.fillRect(sw.x + sw.w - 5, sw.y, 5, sw.h) : B.fillRect(sw.x, sw.y, 5, sw.h);
+                else if ("b" === dd.k) B.globalAlpha = dd.a, B.fillStyle = dd.c, B.beginPath(), B.ellipse(dd.x, dd.y, dd.rx, dd.ry, dd.rot, 0, 6.2832), B.fill(), B.globalAlpha = 1;
+                else if ("c" === dd.k) B.strokeStyle = "rgba(40,38,34,.2)", B.lineWidth = 1, B.beginPath(), B.moveTo(dd.x, dd.y), B.lineTo(dd.x + dd.l * dd.a * .4, dd.y + dd.l * .6), B.lineTo(dd.x + dd.l * dd.a * .9, dd.y + dd.l * 1.1), B.stroke()
+              }
+              B.restore();
             }
           }
           B.strokeStyle = "rgba(0,0,0,.05)", B.lineWidth = 1, B.beginPath();
@@ -17620,7 +18753,7 @@ function drawPlazaTree44(tx, ty, r) {
                 for (let e = 26 * Math.ceil(t.y / 26); e < t.y + t.h; e += 26) B.moveTo(t.x, e), B.lineTo(t.x + t.w, e);
           B.stroke(), B.strokeStyle = "#9a978c", B.lineWidth = 2, B.beginPath();
           for (const t of et) n(t.x, t.y, t.w, t.h) && ("b" === t.curb ? (B.moveTo(t.x, t.y + t.h), B.lineTo(t.x + t.w, t.y + t.h)) : "t" === t.curb ? (B.moveTo(t.x, t.y), B.lineTo(t.x + t.w, t.y)) : "r" === t.curb ? (B.moveTo(t.x + t.w, t.y), B.lineTo(t.x + t.w, t.y + t.h)) : (B.moveTo(t.x, t.y), B.lineTo(t.x, t.y + t.h)));
-          B.stroke(), B.fillStyle = "#c8a83a";
+          B.stroke(), drawStreetDetail96(W, I, L, D), drawCityDetails48(W, I, L, D), B.fillStyle = "#c8a83a";
           for (const t of at) n(t.x, t.y, t.w, t.h) && B.fillRect(t.x, t.y, t.w, t.h);
           B.fillStyle = "rgba(240,240,235,.85)";
           for (const t of lt)
@@ -17646,6 +18779,7 @@ function drawPlazaTree44(tx, ty, r) {
               }
               B.fillStyle = "rgba(90,110,70,.16)", B.fillRect(0, 4201, j, 5);
             }
+            drawSouthRoads48(); // [v48] 남안 순환도로 — 교량 끝 연결
             // [v41d] 북동 공원 — 십자 산책로 + 연못
             if (n(EXP.nePark.x, EXP.nePark.y, EXP.nePark.w, EXP.nePark.h)) {
               const P = EXP.nePark, pd = P.pond;
@@ -17742,11 +18876,12 @@ function drawPlazaTree44(tx, ty, r) {
                 B.fillStyle = "rgba(255,214,120,.9)", B.beginPath(), B.arc(lp.x, lp.y, 2.2, 0, 6.2832), B.fill();
               }
             }
-            // 가로수/강변 나무/마당 나무/대로 중앙 녹지 나무
-            for (const tr of EXP.trees) {
+            // 가로수/강변 나무/마당 나무/대로 중앙 녹지 나무 — 2단계부터
+            if (CITY48_STAGE >= 2) for (const tr of EXP.trees) {
               const rr = tr.r;
               if (!n(tr.x - rr - 2, tr.y - rr - 2, rr * 2 + 4, rr * 2 + 4)) continue;
-              B.fillStyle = "rgba(0,0,0,.16)", B.beginPath(), B.ellipse(tr.x + 2, tr.y + 3, rr * .8, rr * .5, 0, 0, 6.2832), B.fill();
+              const _so96 = shadowVec96(.55);
+              B.fillStyle = "rgba(0,0,0,.16)", B.beginPath(), B.ellipse(tr.x + _so96.x, tr.y + _so96.y, rr * .8, rr * .5, 0, 0, 6.2832), B.fill();
               B.fillStyle = "#4a7334", B.beginPath(), B.arc(tr.x, tr.y, rr, 0, 6.2832), B.fill();
               B.fillStyle = "#6f9e4e", B.beginPath(), B.arc(tr.x - rr * .25, tr.y - rr * .25, rr * .55, 0, 6.2832), B.fill();
             }
@@ -17787,14 +18922,15 @@ function drawPlazaTree44(tx, ty, r) {
               if (EXP.noSignals[i + "," + r]) continue;
               const s = tn(t, n, !1),
                 f = tn(t, n, !0);
-              // [v30] 실제 신호등 배치 — 각 접근로의 far-side 우측 코너에 헤드 1기(총 4기),
-              // 마스트 암이 도로 위까지 뻗어 접근 차량 정면에 보인다.
-              An(i - _ - 14, r + _ + 14, i, r, "v", s), An(i + _ + 14, r - _ - 14, i, r, "v", s),
-              An(i + _ + 14, r + _ + 14, i, r, "h", f), An(i - _ - 14, r - _ - 14, i, r, "h", f);
-              const c = "green" === f,
-                h = "green" === s,
-                y = 80;
-              Wn(i + y - 6, r - _ - 16, c), Wn(i - y + 6, r + _ + 16, c), Wn(i + _ + 16, r + y - 6, h), Wn(i - _ - 16, r - y + 6, h)
+              // [v48] 2D 탑다운 신호등 — 코너에 붙은 소형 3구 헤드(긴 마스트 암 제거).
+              //   횡단보도를 100px 밖으로 물려 교차로 박스를 넓혔다.
+              const sc = _ + U - 8;
+              trafficHead96(i - sc, r + sc, i, r, s), trafficHead96(i + sc, r - sc, i, r, s),
+              trafficHead96(i + sc, r + sc, i, r, f), trafficHead96(i - sc, r - sc, i, r, f);
+              const cc = "green" === f,
+                hh = "green" === s;
+              walkSignal96(i + sc, r + 101, cc), walkSignal96(i - sc, r - 101, cc),
+              walkSignal96(i + 101, r + sc, hh), walkSignal96(i - 101, r - sc, hh);
             }
           // [v41] 새 교통지점 — 원형/타원 교차로(분수·기념비·정원) + 광장.
           {
@@ -17878,21 +19014,27 @@ function drawPlazaTree44(tx, ty, r) {
           {
             const t = Yt;
             if (n(t.x - 40, t.y - 40, t.w + 80, t.h + 80)) {
-              B.fillStyle = "#34343c", B.fillRect(t.x, t.y, t.w, t.h), B.strokeStyle = "rgba(0,0,0,.28)", B.lineWidth = 1;
+              // [v48] 하수도는 검은 구덩이가 아니라 콘크리트 관리 야드 + 담장으로.
+              B.fillStyle = "#6f6f66";
+              B.fillRect(t.x - 40, t.y - 40, t.w + 80, 40), B.fillRect(t.x - 40, t.y + t.h, t.w + 80, 40);
+              B.fillRect(t.x - 40, t.y, 40, t.h), B.fillRect(t.x + t.w, t.y, 40, t.h);
+              B.strokeStyle = "rgba(255,255,255,.12)", B.lineWidth = 1;
+              B.strokeRect(t.x - 38.5, t.y - 38.5, t.w + 77, t.h + 77);
+              B.fillStyle = "#8d8d82", B.fillRect(t.x, t.y, t.w, t.h), B.strokeStyle = "rgba(0,0,0,.18)", B.lineWidth = 1;
               for (let e = t.y + 24; e < t.y + t.h; e += 24) B.beginPath(), B.moveTo(t.x + 4, e), B.lineTo(t.x + t.w - 4, e), B.stroke();
-              B.fillStyle = "#26404f", B.fillRect(t.x + 130, t.y + 60, t.w - 250, t.h - 120), B.fillStyle = "rgba(110,170,205,.22)";
-              for (let e = 0; e < 5; e++) {
-                const a = t.y + 130 + 120 * e + 5 * Math.sin(1.4 * tl + 1.8 * e);
+              B.fillStyle = "#4a6a74", B.fillRect(t.x + 130, t.y + 60, t.w - 250, t.h - 120), B.fillStyle = "rgba(150,200,220,.18)";
+              for (let e = 0; e < 4; e++) {
+                const a = t.y + 100 + 90 * e + 4 * Math.sin(1.4 * tl + 1.8 * e);
                 B.fillRect(t.x + 140, a, t.w - 270, 3)
               }
-              B.fillStyle = "#4a4e58", B.fillRect(t.x + t.w - 36, t.y + 70, 16, 190), B.fillRect(t.x + t.w - 36, t.y + t.h - 250, 16, 190), B.fillStyle = "#5a5e68", B.fillRect(t.x + 4, t.y + 40, 12, 100);
+              B.fillStyle = "#6a6e68", B.fillRect(t.x + t.w - 36, t.y + 70, 16, 150), B.fillRect(t.x + t.w - 36, t.y + t.h - 190, 16, 130), B.fillStyle = "#7a7e76", B.fillRect(t.x + 4, t.y + 40, 12, 90);
               for (const t of Jt) {
                 B.fillStyle = "rgba(140,200,230,.13)", B.fillRect(t.x - 24, t.y - 30, 56, 60), B.fillStyle = "#4a3a28", B.fillRect(t.x - 9, t.y - 22, 18, 44), B.strokeStyle = "#7a6644", B.lineWidth = 2;
                 for (let e = -16; e <= 16; e += 8) B.beginPath(), B.moveTo(t.x - 8, t.y + e), B.lineTo(t.x + 8, t.y + e), B.stroke()
               }
             }
           }
-          n(Ot, Dt, 730, 510) && (B.strokeStyle = "rgba(255,255,255,.5)", B.lineWidth = 2, B.strokeRect(1575, 1985, 610, 390), B.beginPath(), B.arc(1880, 2180, 52, 0, t), B.stroke(), B.beginPath(), B.moveTo(1880, 1985), B.lineTo(1880, 2375), B.stroke())
+          // [v48] 옛 운동장 라인은 3단계에서 공원/놀이터에 맞춰 다시 그린다.
         }(W, I, L, D),
         function(e, a, l, o) {
           for (const n of v) {
@@ -18060,9 +19202,9 @@ function drawPlazaTree44(tx, ty, r) {
                 i.doorRect && (Bn(i), On(i)), Dn()
               } else if ("flat" === i.style) En(i, n), Dn();
           else {
-            B.fillStyle = "rgba(0,0,0,.18)", B.fillRect(i.x + 7, i.y + 9, i.w, i.h);
+            shadeRect96(i.x, i.y, i.w, i.h, .2, 1);
             const t = i.w >= i.h;
-            if (B.fillStyle = i.roofCol || "#8a8a90", B.fillRect(i.x, i.y, i.w, i.h), B.fillStyle = "rgba(0,0,0,.13)", t ? B.fillRect(i.x, i.y, i.w, i.h / 2) : B.fillRect(i.x, i.y, i.w / 2, i.h), B.fillStyle = "rgba(255,255,255,.07)", t ? B.fillRect(i.x, i.y + i.h / 2, i.w, i.h / 2) : B.fillRect(i.x + i.w / 2, i.y, i.w / 2, i.h), B.strokeStyle = "rgba(0,0,0,.16)", B.lineWidth = 1, B.beginPath(), t)
+            if (B.fillStyle = i.roofCol || "#8a8a90", B.fillRect(i.x, i.y, i.w, i.h), roofPattern96() && (B.fillStyle = roofPattern96(), B.fillRect(i.x, i.y, i.w, i.h)), B.fillStyle = "rgba(0,0,0,.13)", t ? B.fillRect(i.x, i.y, i.w, i.h / 2) : B.fillRect(i.x, i.y, i.w / 2, i.h), B.fillStyle = "rgba(255,255,255,.07)", t ? B.fillRect(i.x, i.y + i.h / 2, i.w, i.h / 2) : B.fillRect(i.x + i.w / 2, i.y, i.w / 2, i.h), B.strokeStyle = "rgba(0,0,0,.16)", B.lineWidth = 1, B.beginPath(), t)
               for (let t = i.x + 12; t < i.x + i.w - 4; t += 13) B.moveTo(t, i.y + 3), B.lineTo(t, i.y + i.h / 2 - 3), B.moveTo(t, i.y + i.h / 2 + 3), B.lineTo(t, i.y + i.h - 3);
             else
               for (let t = i.y + 12; t < i.y + i.h - 4; t += 13) B.moveTo(i.x + 3, t), B.lineTo(i.x + i.w / 2 - 3, t), B.moveTo(i.x + i.w / 2 + 3, t), B.lineTo(i.x + i.w - 3, t);
@@ -18177,7 +19319,7 @@ function drawPlazaTree44(tx, ty, r) {
           const a = Ua.x > Yt.x - 60;
           let l = a ? Math.max(kn(), .82) : kn();
           if (!(l <= .02)) {
-            if (wn.width === E.width && wn.height === E.height || (wn.width = E.width, wn.height = E.height), Sn.setTransform(1, 0, 0, 1, 0, 0), Sn.globalCompositeOperation = "source-over", Sn.clearRect(0, 0, wn.width, wn.height), Sn.fillStyle = "rgba(10,14,38," + l + ")", Sn.fillRect(0, 0, wn.width, wn.height), Sn.globalCompositeOperation = "destination-out", Ua.dead || Ua.veh ? Ua.veh && Pn(t, e, Ua.veh.x, Ua.veh.y, 115, .5) : (Pn(t, e, Ua.x, Ua.y, Ua.flash45 ? 255 : 135, Ua.flash45 ? .92 : .62), Ua.flash45 && Pn(t, e, Ua.x + Math.cos(Ua.ang) * 130, Ua.y + Math.sin(Ua.ang) * 130, 165, .8)), a)
+            if (wn.width === E.width && wn.height === E.height || (wn.width = E.width, wn.height = E.height), Sn.setTransform(1, 0, 0, 1, 0, 0), Sn.globalCompositeOperation = "source-over", Sn.clearRect(0, 0, wn.width, wn.height), Sn.fillStyle = nightTint96(l), Sn.fillRect(0, 0, wn.width, wn.height), Sn.globalCompositeOperation = "destination-out", Ua.dead || Ua.veh ? Ua.veh && Pn(t, e, Ua.veh.x, Ua.veh.y, 115, .5) : (Pn(t, e, Ua.x, Ua.y, Ua.flash45 ? 255 : 135, Ua.flash45 ? .92 : .62), Ua.flash45 && Pn(t, e, Ua.x + Math.cos(Ua.ang) * 130, Ua.y + Math.sin(Ua.ang) * 130, 165, .8)), a)
               for (const a of Jt) Pn(t, e, a.x + 90, a.y, 170, .7);
             for (const a of Gt) Pn(t, e, a.x, a.y, 165, .9);
             for (const a of it) {
@@ -18192,6 +19334,7 @@ function drawPlazaTree44(tx, ty, r) {
             B.setTransform(1, 0, 0, 1, 0, 0), B.drawImage(wn, 0, 0)
           }
         }(r, s),
+        atmosphere96(),
         function() {
           if (B.setTransform(O, 0, 0, O, 0, 0), Ua.hurtT > 0 && (B.fillStyle = "rgba(180,40,30," + 1.4 * Ua.hurtT + ")", B.fillRect(0, 0, H, z)),
           // [v38] 피격 방향 지시 플래시 — 공격원 쪽 화면 가장자리로 붉게 번진다.
